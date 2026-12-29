@@ -78,6 +78,29 @@ describe("webhooks to n8n", () => {
     );
   });
 
+  test.each([
+    ["approve", "request_approved"],
+    ["decline", "request_declined"],
+  ] as const)(
+    "tell the borrower when the lender chooses %s",
+    async (action, kind) => {
+      const n8n = mockN8n(accepted);
+      const loanId = await requestLoan(borrower, toolId);
+      await lender.mutation(api.loans[action], { loanId });
+      await letMinutesPass(2);
+
+      const sent = n8n.mock.calls.map(([, init]) =>
+        JSON.parse(init.body as string),
+      );
+      expect(sent).toContainEqual(
+        expect.objectContaining({
+          kind,
+          recipient: { email: "ben@example.com", firstName: "Ben" },
+        }),
+      );
+    },
+  );
+
   test("are retried until n8n confirms, then stop", async () => {
     let calls = 0;
     const n8n = mockN8n(async () => {

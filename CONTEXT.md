@@ -146,7 +146,7 @@ You set the two Clerk keys. `.env.example` already holds the Clerk page settings
 | Command | Does |
 | --- | --- |
 | `pnpm run dev` | Runs the app and Convex together. If one stops, so does the other. `pnpm run dev:app` and `pnpm run dev:convex` run them apart |
-| `pnpm test` | Backend: access control, booking rules, signatures, retries and idempotency. UI: the wall and its filters, requesting, lending, listing and admin tasks |
+| `pnpm test` | Backend: access control, booking rules, signatures, who gets which email, retries and idempotency. UI: the public page, the wall and its filters, requesting, lending, listing and admin tasks. n8n: the exported workflows are active, scheduled and report their failures |
 | `pnpm run typecheck` | Checks types |
 | `pnpm run lint` | Checks the code with oxlint |
 | `pnpm run fmt` | Formats the code with oxfmt. `pnpm run fmt:check` only reports |

@@ -7,6 +7,7 @@ const folder = (path: string) =>
 export default defineConfig({
   test: {
     projects: [
+      { test: { name: "n8n", include: ["n8n/**/*.test.ts"] } },
       {
         test: {
           name: "convex",

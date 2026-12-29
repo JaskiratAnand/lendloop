@@ -78,6 +78,17 @@ describe("listings", () => {
     expect(JSON.stringify(tools)).not.toContain("example.com");
   });
 
+  test.each([
+    ["an empty name", { name: "   " }],
+    ["a name over 80 characters", { name: "x".repeat(81) }],
+    ["an empty description", { description: "" }],
+  ])("are refused with %s", async (_, fields) => {
+    await expectError(
+      lender.mutation(api.tools.create, { ...DRILL, ...fields }),
+      "INVALID",
+    );
+  });
+
   test("cannot be deleted while a loan is active", async () => {
     const loanId = await requestLoan(borrower, toolId);
     await lender.mutation(api.loans.approve, { loanId });
@@ -144,6 +155,24 @@ describe("loans", () => {
     await expectError(
       requestLoan(borrower, toolId, inDays(2), inDays(1)),
       "INVALID",
+    );
+  });
+
+  test("last at most 30 days and start within 180", async () => {
+    await expectError(
+      requestLoan(borrower, toolId, today, inDays(30)),
+      "INVALID",
+    );
+    await expectError(requestLoan(borrower, toolId, inDays(181)), "INVALID");
+    await requestLoan(borrower, toolId, today, inDays(29));
+  });
+
+  test("cannot be cancelled once they have started", async () => {
+    const loanId = await requestLoan(borrower, toolId, today, inDays(2));
+    await lender.mutation(api.loans.approve, { loanId });
+    await expectError(
+      borrower.mutation(api.loans.cancel, { loanId }),
+      "CONFLICT",
     );
   });
 

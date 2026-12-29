@@ -53,10 +53,14 @@ export function AutomationHealth() {
       </p>
 
       <section>
-        <h2 className="mb-2 text-lg font-bold">Emails that were not delivered</h2>
+        <h2 className="mb-2 text-lg font-bold">
+          Emails that were not delivered
+        </h2>
         <ErrorMessage message={error} />
         {failedNotifications.length === 0 ? (
-          <p className="text-sm text-muted">None. Failed emails are listed here.</p>
+          <p className="text-sm text-muted">
+            None. Failed emails are listed here.
+          </p>
         ) : (
           <ul className="divide-y divide-line border-y border-line">
             {failedNotifications.map((notification) => (

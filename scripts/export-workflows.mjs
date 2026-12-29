@@ -43,7 +43,9 @@ for (const file of readdirSync(DIRECTORY)) {
   );
   for (const [secretName, value] of secrets) {
     if (json.includes(value)) {
-      throw new Error(`${file} contains ${secretName}. Use a credential instead.`);
+      throw new Error(
+        `${file} contains ${secretName}. Use a credential instead.`,
+      );
     }
   }
   writeFileSync(path, `${json}\n`);

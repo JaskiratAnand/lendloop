@@ -81,7 +81,10 @@ describe("listings", () => {
   test("cannot be deleted while a loan is active", async () => {
     const loanId = await requestLoan(borrower, toolId);
     await lender.mutation(api.loans.approve, { loanId });
-    await expectError(lender.mutation(api.tools.remove, { toolId }), "CONFLICT");
+    await expectError(
+      lender.mutation(api.tools.remove, { toolId }),
+      "CONFLICT",
+    );
   });
 
   test("deleting one declines its pending requests", async () => {
@@ -175,7 +178,10 @@ describe("roles", () => {
     );
     await expectError(stranger.query(api.loans.listAll, {}), "FORBIDDEN");
     await expectError(stranger.query(api.users.listMembers, {}), "FORBIDDEN");
-    await expectError(stranger.query(api.automation.getHealth, {}), "FORBIDDEN");
+    await expectError(
+      stranger.query(api.automation.getHealth, {}),
+      "FORBIDDEN",
+    );
     await expectError(
       stranger.mutation(api.tools.removeAsAdmin, { toolId }),
       "FORBIDDEN",
@@ -229,5 +235,8 @@ test("profiles need a verified email", async () => {
     email: "victim@example.com",
     emailVerified: false,
   });
-  await expectError(unverified.mutation(api.users.syncProfile, {}), "FORBIDDEN");
+  await expectError(
+    unverified.mutation(api.users.syncProfile, {}),
+    "FORBIDDEN",
+  );
 });

@@ -119,7 +119,10 @@ function cleanToolFields<Fields extends { name: string; description: string }>(
   if (!name) throw appError("INVALID", "Give the tool a name.");
   if (!description) throw appError("INVALID", "Add a short description.");
   if (name.length > LIMITS.toolName) {
-    throw appError("INVALID", `Keep the name under ${LIMITS.toolName} characters.`);
+    throw appError(
+      "INVALID",
+      `Keep the name under ${LIMITS.toolName} characters.`,
+    );
   }
   if (description.length > LIMITS.toolDescription) {
     throw appError(

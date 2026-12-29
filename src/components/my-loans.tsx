@@ -1,11 +1,7 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
-import {
-  canPerform,
-  type LoanAction,
-  type Party,
-} from "@convex/lib/loanRules";
+import { canPerform, type LoanAction, type Party } from "@convex/lib/loanRules";
 import { toIsoDate } from "@convex/lib/dates";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";

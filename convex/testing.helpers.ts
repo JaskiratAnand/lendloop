@@ -91,9 +91,9 @@ export async function callFromN8n(
 }
 
 export function mockN8n(respond: () => Response | Promise<Response>) {
-  const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(
-    async () => respond(),
-  );
+  const fetchMock = vi.fn<
+    (url: string, init: RequestInit) => Promise<Response>
+  >(async () => respond());
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }

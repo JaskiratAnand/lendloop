@@ -44,7 +44,8 @@ export function ToolRow({
         </p>
         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
           <span>
-            {CATEGORIES[tool.category]}, {CONDITIONS[tool.condition].toLowerCase()}
+            {CATEGORIES[tool.category]},{" "}
+            {CONDITIONS[tool.condition].toLowerCase()}
           </span>
           {owner}
         </div>

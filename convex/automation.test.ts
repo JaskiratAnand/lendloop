@@ -120,10 +120,16 @@ describe("requests from n8n", () => {
 
   test.each([
     ["the wrong secret", { secret: "wrong-secret-0123456789-0123456789" }],
-    ["the other direction's secret", { secret: "test-secret-convex-to-n8n-0123456789" }],
+    [
+      "the other direction's secret",
+      { secret: "test-secret-convex-to-n8n-0123456789" },
+    ],
     ["an old timestamp", { timestamp: nowSeconds - 600 }],
     ["a future timestamp", { timestamp: nowSeconds + 600 }],
-    ["a signature for another path", { signedPath: "/automation/workflow-errors" }],
+    [
+      "a signature for another path",
+      { signedPath: "/automation/workflow-errors" },
+    ],
   ])("are rejected with %s", async (_, tamper) => {
     const response = await callFromN8n(t, "GET", PATH, undefined, tamper);
     expect(response.status).toBe(401);

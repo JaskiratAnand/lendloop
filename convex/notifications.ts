@@ -26,7 +26,9 @@ import type { notificationKindValidator } from "./schema";
 const MINUTE_MS = 60 * 1000;
 
 /** How long to wait for confirmation after each attempt before the next one. */
-const RETRY_DELAYS_MS = [1, 5, 15, 60, 60].map((minutes) => minutes * MINUTE_MS);
+const RETRY_DELAYS_MS = [1, 5, 15, 60, 60].map(
+  (minutes) => minutes * MINUTE_MS,
+);
 export const MAX_ATTEMPTS = RETRY_DELAYS_MS.length;
 
 /** Longer than n8n needs to send one email, including its own retries. */

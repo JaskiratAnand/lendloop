@@ -43,7 +43,9 @@ function issuerFromPublishableKey(key) {
     .toString()
     .replace(/\$$/, "");
   if (!/^[a-z0-9.-]+$/i.test(host)) {
-    console.error(`NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY in ${APP_ENV} looks wrong.`);
+    console.error(
+      `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY in ${APP_ENV} looks wrong.`,
+    );
     process.exit(1);
   }
   return `https://${host}`;

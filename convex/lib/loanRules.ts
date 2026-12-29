@@ -10,11 +10,7 @@ export const MAX_LOAN_DAYS = 30;
 export const MAX_DAYS_AHEAD = 180;
 
 export type LoanStatus =
-  | "requested"
-  | "approved"
-  | "declined"
-  | "cancelled"
-  | "returned";
+  "requested" | "approved" | "declined" | "cancelled" | "returned";
 
 export type LoanAction = "approve" | "decline" | "cancel" | "markReturned";
 
@@ -40,9 +36,7 @@ export function canPerform(
       return party === "lender" && isPending;
     case "cancel":
       // Once the tool may have changed hands, the way out is "returned".
-      return (
-        (isApproved && !hasStarted) || (party === "borrower" && isPending)
-      );
+      return (isApproved && !hasStarted) || (party === "borrower" && isPending);
     case "markReturned":
       // Lender only: a borrower could otherwise silence their own reminders.
       return party === "lender" && isApproved && hasStarted;

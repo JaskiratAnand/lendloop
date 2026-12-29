@@ -4,12 +4,7 @@ import { components } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { getToday } from "./lib/dates";
-import {
-  adminQuery,
-  appError,
-  userMutation,
-  userQuery,
-} from "./lib/functions";
+import { adminQuery, appError, userMutation, userQuery } from "./lib/functions";
 import {
   blocksDates,
   canPerform,
@@ -72,7 +67,10 @@ async function getLoanForAction(
   // Same answer for "missing" and "not yours", so IDs cannot be probed.
   if (!loan || !party) throw appError("NOT_FOUND", "Request not found.");
   if (!canPerform(action, party, loan, getToday())) {
-    throw appError("CONFLICT", "That is not possible for this request anymore.");
+    throw appError(
+      "CONFLICT",
+      "That is not possible for this request anymore.",
+    );
   }
   return { loan, party };
 }
@@ -114,7 +112,10 @@ export const request = userMutation({
 
     const pending = await getLoansOfTool(ctx, toolId, "requested");
     if (pending.some((loan) => loan.borrowerId === ctx.user._id)) {
-      throw appError("CONFLICT", "You already have an open request for this tool.");
+      throw appError(
+        "CONFLICT",
+        "You already have an open request for this tool.",
+      );
     }
 
     const { ok } = await rateLimiter.limit(ctx, "borrowRequests", {

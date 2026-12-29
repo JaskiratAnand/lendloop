@@ -44,7 +44,12 @@ async function verify(secret: string, message: string, signature: string) {
     parseInt(hex, 16),
   );
   const key = await importKey(secret, "verify");
-  return await crypto.subtle.verify("HMAC", key, bytes, encoder.encode(message));
+  return await crypto.subtle.verify(
+    "HMAC",
+    key,
+    bytes,
+    encoder.encode(message),
+  );
 }
 
 export async function isAuthenticRequest(

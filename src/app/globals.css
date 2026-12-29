@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+/*
+ * The look borrows from a workshop shadow board: a tool that is in hangs on a
+ * painted tile, a tool that is out leaves only its outline.
+ */
+@theme {
+  --font-sans: var(--font-hanken), ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink: #1b1e1a;
+  --color-muted: #5a6058;
+  --color-line: #dde1d9;
+  --color-panel: #f4f6f2;
+
+  --color-tape: #ffcb2e;
+  --color-tape-deep: #f3b90a;
+  --color-tape-soft: #fff4cf;
+
+  --color-ok: #1c6641;
+  --color-ok-soft: #e4f2ea;
+  --color-danger: #ad231b;
+  --color-danger-soft: #fcebe9;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    @apply bg-white text-ink antialiased;
+  }
+
+  button:not(:disabled),
+  select {
+    cursor: pointer;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--color-tape);
+  }
+}

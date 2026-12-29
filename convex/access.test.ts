@@ -161,6 +161,27 @@ describe("loans", () => {
     await requestLoan(stranger, toolId, inDays(4), inDays(5));
   });
 
+  test("stay listed while open, however many others there are", async () => {
+    const approved = await requestLoan(borrower, toolId);
+    await lender.mutation(api.loans.approve, { loanId: approved });
+    await t.run(async (ctx) => {
+      const { _id, _creationTime, ...loan } = (await ctx.db.get(
+        "loans",
+        approved,
+      ))!;
+      for (let i = 0; i < 60; i++) {
+        await ctx.db.insert("loans", { ...loan, status: "returned" });
+        await ctx.db.insert("loans", loan);
+      }
+    });
+    for (const loans of [
+      await borrower.query(api.loans.listMine, {}),
+      await lender.query(api.loans.listIncoming, {}),
+    ]) {
+      expect(loans.map((loan) => loan._id)).toContain(approved);
+    }
+  });
+
   test("request-and-cancel loops hit the rate limit", async () => {
     for (let i = 0; i < 10; i++) {
       const loanId = await requestLoan(borrower, toolId, inDays(1));

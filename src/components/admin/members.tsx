@@ -1,51 +1,57 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
+import { Field, FieldLabel } from "@ui-sdk/react/field";
+import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
 import { useMutation, useQuery } from "convex/react";
 import { useSubmit } from "@/lib/use-submit";
-import { TrustedBadge } from "../trusted-badge";
 import { Badge } from "../ui/badge";
-import { Button } from "../ui/button";
 import { ErrorMessage, ListSkeleton } from "../ui/feedback";
 
 export function Members() {
   const members = useQuery(api.users.listMembers);
   const setTrustedLender = useMutation(api.users.setTrustedLender);
-  const { submit, isPending, error } = useSubmit();
+  const { submit, error } = useSubmit();
 
   if (members === undefined) return <ListSkeleton />;
   return (
     <>
+      <p className="mb-6 max-w-prose text-pretty text-muted">
+        Trusted Lenders get a badge next to their name wherever neighbors see
+        their tools.
+      </p>
       <ErrorMessage message={error} />
       <ul className="divide-y divide-line border-y border-line">
         {members.map((member) => (
           <li
             key={member._id}
-            className="flex flex-wrap items-center justify-between gap-3 py-4"
+            className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-4"
           >
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <h2 className="font-semibold">{member.name}</h2>
-              <span className="text-sm text-muted">
+            <div>
+              <h2 className="flex items-center gap-2 font-bold">
+                {member.name}
+                {member.role === "admin" && <Badge>Admin</Badge>}
+              </h2>
+              <p className="text-sm text-muted tabular-nums">
                 {member.listingCount}{" "}
                 {member.listingCount === 1 ? "listing" : "listings"}
-              </span>
-              {member.role === "admin" && <Badge>Admin</Badge>}
-              {member.trustedLender && <TrustedBadge />}
+              </p>
             </div>
-            <Button
-              disabled={isPending}
-              onClick={() =>
-                submit(() =>
-                  setTrustedLender({
-                    userId: member._id,
-                    trusted: !member.trustedLender,
-                  }),
-                )
-              }
-            >
-              {member.trustedLender ? "Remove trust" : "Mark as trusted"}
-              <span className="sr-only">: {member.name}</span>
-            </Button>
+            <Field className="flex-row items-center">
+              <FieldLabel className="cursor-pointer text-sm">
+                Trusted Lender <span className="sr-only">{member.name}</span>
+              </FieldLabel>
+              <Switch
+                checked={member.trustedLender}
+                onCheckedChange={(trusted) =>
+                  void submit(() =>
+                    setTrustedLender({ userId: member._id, trusted }),
+                  )
+                }
+              >
+                <SwitchThumb />
+              </Switch>
+            </Field>
           </li>
         ))}
       </ul>

@@ -1,7 +1,7 @@
 import type { Availability } from "@convex/lib/loanRules";
 import { formatDay } from "@/lib/format";
-import { Badge } from "./ui/badge";
 
+/** Where a tool is, for lists without the wall next to them. */
 export function AvailabilityLabel({
   availability,
   today,
@@ -11,18 +11,24 @@ export function AvailabilityLabel({
 }) {
   if (availability.status === "on_loan") {
     return (
-      <Badge>
-        {availability.dueBack < today
-          ? "On loan, return is late"
-          : `On loan until ${formatDay(availability.dueBack)}`}
-      </Badge>
+      <p>
+        <span className="font-bold">On loan</span>{" "}
+        <span className="text-muted">
+          {availability.dueBack < today
+            ? "Return is late"
+            : `Until ${formatDay(availability.dueBack)}`}
+        </span>
+      </p>
     );
   }
   return (
-    <Badge tone="ok">
-      {availability.reservedFrom
-        ? `Available, booked from ${formatDay(availability.reservedFrom)}`
-        : "Available"}
-    </Badge>
+    <p>
+      <span className="font-bold text-board">Available</span>{" "}
+      {availability.reservedFrom && (
+        <span className="text-muted">
+          Booked from {formatDay(availability.reservedFrom)}
+        </span>
+      )}
+    </p>
   );
 }

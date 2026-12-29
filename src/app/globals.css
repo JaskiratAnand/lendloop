@@ -1,53 +1,209 @@
+@import "@ui-sdk/core/layer.css";
 @import "tailwindcss";
+@import "@ui-sdk/core/web.css" layer(components);
 
 /*
- * The look borrows from a workshop shadow board: a tool that is in hangs on a
- * painted tile, a tool that is out leaves only its outline.
+ * The neighborhood's tools hang on a green pegboard. Every tool has its shape
+ * painted behind it, so a tool that is out leaves its shape. Your own side of
+ * things lies on the white bench next to it.
  */
 @theme {
-  --font-sans: var(--font-hanken), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
 
-  --color-ink: #1b1e1a;
-  --color-muted: #5a6058;
-  --color-line: #dde1d9;
-  --color-panel: #f4f6f2;
+  --color-ink: #14231d;
+  --color-muted: #4d5f56;
+  --color-edge: #75877d;
+  --color-line: #dbe3da;
+  --color-panel: #e8f1eb;
 
-  --color-tape: #ffcb2e;
-  --color-tape-deep: #f3b90a;
-  --color-tape-soft: #fff4cf;
+  --color-board: #17594a;
+  --color-board-hole: #10473a;
+  --color-board-paint: #0f4236;
+  --color-board-text: #cfe3d9;
 
-  --color-ok: #1c6641;
-  --color-ok-soft: #e4f2ea;
-  --color-danger: #ad231b;
-  --color-danger-soft: #fcebe9;
+  --color-tool: #ffcb2e;
+  --color-tool-light: #ffd95f;
+  --color-tool-soft: #ffe48f;
+
+  --color-danger: #a62218;
+  --color-danger-deep: #861a12;
+  --color-danger-soft: #fbe9e7;
+
+  --shadow-raised: 0 16px 48px rgb(20 35 29 / 0.28);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-roll: roll 0.32s var(--ease-out);
+  --animate-settle: settle 0.38s var(--ease-out);
+  --animate-leave-once: leave-once 5s 1.4s var(--ease-out) both;
+
+  /* A new word pushes up into its line. */
+  @keyframes roll {
+    from {
+      opacity: 0;
+      translate: 0 0.55em;
+    }
+  }
+
+  /* Something that was just put down. */
+  @keyframes settle {
+    from {
+      opacity: 0;
+      translate: 0 10px;
+    }
+  }
+
+  @keyframes leave-once {
+    0%,
+    100% {
+      opacity: 1;
+      translate: 0 0;
+    }
+    14%,
+    80% {
+      opacity: 0;
+      translate: 0 -18px;
+    }
+  }
+}
+
+/* ui-sdk draws its controls from these. Outside any layer, so they win. */
+:root {
+  color-scheme: light;
+  --ui-background: #fff;
+  --ui-foreground: var(--color-ink);
+  --ui-muted: var(--color-panel);
+  --ui-muted-foreground: var(--color-muted);
+  --ui-border: var(--color-line);
+  --ui-input: var(--color-edge);
+  --ui-primary: var(--color-ink);
+  --ui-primary-foreground: #fff;
+  --ui-destructive: var(--color-danger);
+  --ui-ring: var(--color-ink);
+  --ui-ring-border: var(--color-ink);
+  --ui-overlay: rgb(9 32 26 / 0.55);
+  --ui-shadow: 0 8px 28px rgb(20 35 29 / 0.2);
+  --ui-radius: 0.375rem;
+  --ui-spacing: 0.3125rem;
+  --ui-font-size: 0.875rem;
+  --ui-font-sans: var(--font-sans);
 }
 
 @layer base {
-  html {
-    color-scheme: light;
-  }
-
   body {
-    @apply bg-white text-ink antialiased;
-  }
-
-  button:not(:disabled),
-  select {
-    cursor: pointer;
+    @apply bg-board text-ink caret-ink antialiased;
   }
 
   h1,
   h2,
-  h3 {
+  h3,
+  h4 {
     text-wrap: balance;
   }
 
+  ::selection {
+    background: var(--color-tool);
+    color: var(--color-ink);
+  }
+}
+
+/* Plain rules in this layer win over ui-sdk's, which sit one level deeper. */
+@layer components {
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .link {
+    @apply underline decoration-edge underline-offset-4 transition-colors duration-150 hover:decoration-current;
+  }
+
+  .pegboard {
+    --focus: #fff;
+    color: #fff;
+    background: var(--color-board)
+      radial-gradient(circle, var(--color-board-hole) 2px, transparent 2.5px) 0
+      0 / 28px 28px;
+  }
+
+  /* The bench, and dialogs, which open inside whatever they were opened from. */
+  .surface {
+    --focus: var(--color-ink);
+    color: var(--color-ink);
+    background: #fff;
+  }
+
   :focus-visible {
-    outline: 2px solid var(--color-ink);
+    outline: 2px solid var(--focus, var(--color-ink));
     outline-offset: 2px;
   }
 
-  ::selection {
-    background: var(--color-tape);
+  /* A tool swings on its peg. Only the picture moves, so the pointer stays on. */
+  .swings {
+    transform-origin: 50% 0;
+    transition:
+      rotate 0.3s var(--ease-out),
+      translate 0.3s var(--ease-out),
+      filter 0.3s var(--ease-out);
+  }
+
+  :is(button:hover, button:focus-visible) .swings {
+    rotate: -2.5deg;
+    translate: 0 -5px;
+    filter: drop-shadow(0 14px 10px rgb(0 0 0 / 0.35));
+  }
+
+  [data-slot="calendar-grid"] {
+    width: 100%;
+    table-layout: fixed;
+  }
+}
+
+/*
+ * React's <ViewTransition> moves things between the wall and the bench. These
+ * set the pace. Clicks go through to the page while something is moving.
+ */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(*) {
+  animation-duration: 0.42s;
+  animation-timing-function: var(--ease-out);
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.16s;
+}
+
+/* A tool on its way passes over the bench, not under it. */
+::view-transition-group(.tool) {
+  z-index: 1;
+}
+
+/* The new view settles in by itself. Two texts fading into each other would
+   be unreadable, so the old one goes at once. */
+::view-transition-old(.bench) {
+  display: none;
+}
+
+::view-transition-new(.bench) {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }

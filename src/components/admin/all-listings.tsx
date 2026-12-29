@@ -1,18 +1,21 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
+import { toast } from "@ui-sdk/react/toast";
+import { CATEGORIES, CONDITIONS } from "@convex/lib/catalog";
 import { useMutation, useQuery } from "convex/react";
 import { useToday } from "@/lib/use-now";
-import { useSubmit } from "@/lib/use-submit";
-import { ToolRow } from "../tool-row";
+import { AvailabilityLabel } from "../availability-label";
+import { ToolPicture } from "../tool-picture";
+import { TrustedBadge } from "../trusted-badge";
 import { ConfirmButton } from "../ui/confirm-button";
-import { EmptyState, ErrorMessage, ListSkeleton } from "../ui/feedback";
+import { EmptyState, ListSkeleton } from "../ui/feedback";
+import { Row, RowFacts, RowList } from "../ui/row";
 
 export function AllListings() {
   const today = useToday();
   const tools = useQuery(api.tools.list, { today });
   const removeTool = useMutation(api.tools.removeAsAdmin);
-  const { submit, isPending, error } = useSubmit();
 
   if (tools === undefined) return <ListSkeleton />;
   if (tools.length === 0) {
@@ -23,25 +26,44 @@ export function AllListings() {
     );
   }
   return (
-    <>
-      <ErrorMessage message={error} />
-      <ul className="divide-y divide-line border-y border-line">
-        {tools.map((tool) => (
-          <ToolRow
-            key={tool._id}
-            tool={tool}
-            today={today}
-            owner={<span>Lent by {tool.ownerName}</span>}
-          >
+    <RowList>
+      {tools.map((tool) => (
+        <Row
+          key={tool._id}
+          headingLevel="h2"
+          picture={<ToolPicture tool={tool} look="bench" />}
+          title={tool.name}
+          status={
+            <AvailabilityLabel availability={tool.availability} today={today} />
+          }
+          actions={
             <ConfirmButton
-              label="Remove"
+              title={`Remove ${tool.name}?`}
+              description={`${tool.ownerName}'s listing leaves the wall for good, and open requests for it are declined. A loan that is already approved stays open until the tool is returned.`}
               confirmLabel="Remove listing"
-              disabled={isPending}
-              onConfirm={() => submit(() => removeTool({ toolId: tool._id }))}
-            />
-          </ToolRow>
-        ))}
-      </ul>
-    </>
+              focusAfter="content"
+              onConfirm={async () => {
+                await removeTool({ toolId: tool._id });
+                toast.success(`${tool.name} is no longer listed`);
+              }}
+            >
+              <span>
+                Remove <span className="sr-only">{tool.name}</span>
+              </span>
+            </ConfirmButton>
+          }
+        >
+          <p className="max-w-prose text-pretty break-words">
+            {tool.description}
+          </p>
+          <RowFacts>
+            <span>{CATEGORIES[tool.category]}</span>
+            <span>Condition: {CONDITIONS[tool.condition].toLowerCase()}</span>
+            <span>From {tool.ownerName}</span>
+            {tool.ownerIsTrusted && <TrustedBadge />}
+          </RowFacts>
+        </Row>
+      ))}
+    </RowList>
   );
 }

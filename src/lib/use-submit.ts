@@ -22,5 +22,5 @@ export function useSubmit() {
     }
   }
 
-  return { submit, isPending, error };
+  return { submit, isPending, error, setError };
 }

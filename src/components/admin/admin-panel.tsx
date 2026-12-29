@@ -1,11 +1,10 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
 import { useQuery } from "convex/react";
-import { useState } from "react";
-import { ChoiceBar } from "../ui/choice-bar";
+import { useUrlChoice } from "@/lib/use-url-choice";
 import { EmptyState, ListSkeleton } from "../ui/feedback";
-import { PageHeader } from "../ui/page-header";
 import { AllListings } from "./all-listings";
 import { AllLoans } from "./all-loans";
 import { AutomationHealth } from "./automation-health";
@@ -17,10 +16,18 @@ const SECTIONS = {
   members: "Members",
   automation: "Automation",
 };
+type Section = keyof typeof SECTIONS;
+
+const CONTENT: Record<Section, React.ComponentType> = {
+  loans: AllLoans,
+  listings: AllListings,
+  members: Members,
+  automation: AutomationHealth,
+};
 
 export function AdminPanel() {
   const me = useQuery(api.users.me);
-  const [section, setSection] = useState<keyof typeof SECTIONS>("loans");
+  const [section, setSection] = useUrlChoice("section", SECTIONS, "loans");
 
   if (me === undefined) return <ListSkeleton />;
   // Only a courtesy: Convex rejects every admin query and mutation for others.
@@ -32,23 +39,29 @@ export function AdminPanel() {
     );
   }
   return (
-    <>
-      <PageHeader
-        title="Admin"
-        description="Loans, listings, members and the health of the automation."
-      />
-      <ChoiceBar
-        label="Admin section"
-        options={SECTIONS}
-        value={section}
-        onChange={setSection}
-      />
-      <div className="mt-6">
-        {section === "loans" && <AllLoans />}
-        {section === "listings" && <AllListings />}
-        {section === "members" && <Members />}
-        {section === "automation" && <AutomationHealth />}
-      </div>
-    </>
+    <Tabs
+      value={section}
+      onValueChange={(next) => next && setSection(next as Section)}
+    >
+      <TabsList
+        aria-label="Admin sections"
+        className="flex-wrap gap-x-4 sm:gap-x-6"
+      >
+        {Object.entries(SECTIONS).map(([value, label]) => (
+          <TabsTab
+            key={value}
+            value={value}
+            className="px-0 text-base font-bold whitespace-nowrap"
+          >
+            {label}
+          </TabsTab>
+        ))}
+      </TabsList>
+      {Object.entries(CONTENT).map(([value, Content]) => (
+        <TabsPanel key={value} value={value} className="pt-6 text-base">
+          <Content />
+        </TabsPanel>
+      ))}
+    </Tabs>
   );
 }

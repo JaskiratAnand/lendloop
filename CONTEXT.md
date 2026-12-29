@@ -7,6 +7,7 @@ How LendLoop works inside, and why it was built this way. To run the project, st
 - [Automation](#automation)
 - [Reliability](#reliability)
 - [Security](#security)
+- [Interface](#interface)
 - [Who sees what](#who-sees-what)
 - [Environment variables](#environment-variables)
 - [Working on the project](#working-on-the-project)
@@ -22,7 +23,12 @@ How LendLoop works inside, and why it was built this way. To run the project, st
 | `convex/reminders.ts` | Which loans are overdue, and one reminder per loan per day |
 | `convex/http.ts` | The endpoints n8n calls, all behind signature checks |
 | `n8n/workflows/` | Four exported workflows |
-| `src/` | Next.js app. Pages are thin, components hold the UI |
+| `src/app/` | Next.js pages, kept thin. `globals.css` holds the theme |
+| `src/components/wall/` | The wall: every tool, the filters, and the public page |
+| `src/components/bench/` | The bench: the picked tool, requests, loans and listings |
+| `src/components/admin/`, `ui/` | The admin page, and the shared controls |
+| `src/lib/use-board-url.ts` | What is open on the board. The URL holds it, so there is no other state to keep in step |
+| `src/test/` | The stand-in for Convex that the UI tests use |
 
 ## Loan rules
 
@@ -87,6 +93,24 @@ The last one matters because a schedule that does not run raises no error.
 
 **Abuse is limited.** Each borrow request emails someone, so requests are rate limited per person, including request-and-cancel loops. Profiles need a verified email address, so nobody can point reminders at someone else's inbox.
 
+## Interface
+
+**The app looks like a workshop.** The tools hang on a green pegboard. When one is out, only its painted outline is left, as on a real tool wall. What is going on lies on the bench next to it: requests to answer, loans and your own listings. On a phone the bench is a panel at the bottom that opens over the wall.
+
+**The state of a tool never depends on color or shape alone.** The words under it say whose it is or when it is back.
+
+**Drawings come from the name.** "Bosch hammer drill" gets a drill. If no word matches, the category decides. Nobody has to upload a photo, and the public page gives nothing else away.
+
+**Things move to show where they went.** A picked tool flies from the wall to the bench and back. Tools slide together when a filter changes, and rows glide to their new list. These are React view transitions of at most 0.42 seconds. Changes made by neighbors animate the same way. With reduced motion turned on in the system, nothing moves.
+
+- **The URL holds the picked tool, the open view and the filters,** so they survive a reload and can be shared as a link.
+- **Every action on a loan asks first,** right where the button was, and says what will happen: who sees whose email address, and who will be told no.
+- **Errors stay where they happened,** and nothing that was typed or picked is lost.
+- **Booked days cannot be picked.** The calendar uses the same rules as the server, and the server still decides.
+- **The keyboard focus follows the action.** It moves to what opened, and back to where it came from.
+
+**Interactive parts come from [ui-sdk](https://ui-sdk.dev).** It handles keyboard, focus and screen readers for the dialogs, calendar, selects, tabs and messages. The wrappers in `src/components/ui/` give them LendLoop's look. The version is pinned because ui-sdk is still in beta.
+
 ## Who sees what
 
 | Who | Sees | Does not see |
@@ -121,7 +145,7 @@ You set the two Clerk keys. `.env.example` already holds the Clerk page settings
 
 | Command | Does |
 | --- | --- |
-| `pnpm test` | Access control, booking rules, signatures, retries and idempotency |
+| `pnpm test` | Backend: access control, booking rules, signatures, retries and idempotency. UI: the wall and its filters, requesting, lending, listing and admin tasks |
 | `pnpm run typecheck` | Checks types |
 | `pnpm run lint` | Checks the code with oxlint |
 | `pnpm run fmt` | Formats the code with oxfmt. `pnpm run fmt:check` only reports |

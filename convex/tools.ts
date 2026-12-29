@@ -14,7 +14,7 @@ import { setLoanStatus } from "./loans";
 import { categoryValidator, conditionValidator } from "./schema";
 
 const MAX_LISTINGS_PER_USER = 50;
-const MAX_TOOLS_SHOWN = 200;
+const MAX_TOOLS_SHOWN = 500;
 
 const toolFields = {
   name: v.string(),
@@ -58,7 +58,7 @@ export const listPublic = query({
   handler: async (ctx, { today }) => {
     const tools = await ctx.db
       .query("tools")
-      .withIndex("by_status_and_category", (q) => q.eq("status", "listed"))
+      .withIndex("by_status", (q) => q.eq("status", "listed"))
       .take(MAX_TOOLS_SHOWN);
     const described = await Promise.all(
       tools.map((tool) => describeTool(ctx, tool, today)),
@@ -70,17 +70,13 @@ export const listPublic = query({
 });
 
 export const list = userQuery({
-  args: { today: v.string(), category: v.optional(categoryValidator) },
-  handler: async (ctx, { today, category }) => {
+  args: { today: v.string() },
+  handler: async (ctx, { today }) => {
     const tools = await ctx.db
       .query("tools")
-      .withIndex("by_status_and_category", (q) => {
-        const listed = q.eq("status", "listed");
-        return category ? listed.eq("category", category) : listed;
-      })
+      .withIndex("by_status", (q) => q.eq("status", "listed"))
       .order("desc")
       .take(MAX_TOOLS_SHOWN);
-
     return await Promise.all(
       tools.map(async (tool) => {
         const owner = await ctx.db.get("users", tool.ownerId);

@@ -4,11 +4,11 @@
 
 LendLoop is a tool-lending board for a neighborhood. List the drill you use twice a year, and borrow a tent for the one weekend you need it. Lenders approve or decline each request, people get an email when something changes, and late borrowers get a daily reminder.
 
-Built with Next.js, Clerk, Convex, n8n and TypeScript.
+Built with Next.js, Clerk, Convex, n8n, ui-sdk and TypeScript.
 
 ## Local setup
 
-You need Node.js 22.12 or newer, pnpm, Docker and a free [Clerk](https://dashboard.clerk.com) account. Convex runs on your machine and needs no account.
+You need Node.js 22 (22.22.2 or newer) or 24 (24.15 or newer), pnpm, Docker and a free [Clerk](https://dashboard.clerk.com) account. Convex runs on your machine and needs no account.
 
 **1. Prepare Clerk.** Create an application and activate the [Convex integration](https://dashboard.clerk.com/apps/setup/convex). Then open **Sessions** and add these claims to the session token:
 

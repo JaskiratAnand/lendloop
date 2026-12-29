@@ -1,0 +1,86 @@
+import type { Id } from "@convex/_generated/dataModel";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createAgent } from "@ui-sdk/react/agent";
+import { beforeEach, expect, test } from "vitest";
+import { backend } from "@/test/backend";
+import { AdminPanel } from "./admin-panel";
+
+let role: "admin" | "user";
+
+beforeEach(() => {
+  role = "admin";
+  const members = ["Priya S.", "Ben O."].map((name) => ({
+    _id: name as Id<"users">,
+    name,
+    role: "user",
+    trustedLender: name === "Priya S.",
+    listingCount: 1,
+  }));
+  backend.answer("users:me", () => ({ role }));
+  backend.answer("users:listMembers", () => members);
+  backend.answer("loans:listAll", () => []);
+  backend.answer("tools:list", () => []);
+  backend.answer("automation:getHealth", () => ({
+    remindersLastRanAt: null,
+    failedNotifications: [],
+    workflowErrors: [],
+  }));
+});
+
+test("the section is in the URL and arrow keys move between them", async () => {
+  window.history.replaceState(null, "", "/admin?section=members");
+  render(<AdminPanel />);
+  const user = userEvent.setup();
+  const members = screen.getByRole("tab", { name: "Members" });
+  expect(members.getAttribute("aria-selected")).toBe("true");
+  members.focus();
+  await user.keyboard("{ArrowRight}");
+  expect(window.location.search).toBe("?section=automation");
+  expect(screen.getByText(/has never run/)).toBeTruthy();
+});
+
+test("trust is a switch per member, by keyboard too", async () => {
+  window.history.replaceState(null, "", "/admin?section=members");
+  render(<AdminPanel />);
+  const user = userEvent.setup();
+  for (const [name, isTrusted] of [
+    ["Priya S.", true],
+    ["Ben O.", false],
+  ] as const) {
+    const toggle = screen.getByRole("switch", {
+      name: `Trusted Lender ${name}`,
+    });
+    expect(toggle.getAttribute("aria-checked")).toBe(String(isTrusted));
+    toggle.focus();
+    await user.keyboard(" ");
+    expect(backend.mutation("users:setTrustedLender")).toHaveBeenLastCalledWith(
+      { userId: name, trusted: !isTrusted },
+    );
+  }
+});
+
+test("everyone else is told that the page is not for them", () => {
+  role = "user";
+  render(<AdminPanel />);
+  expect(screen.getByText("This page is for admins")).toBeTruthy();
+  expect(screen.queryByRole("tab")).toBeNull();
+});
+
+test("an agent finds the sections and the switches by name", () => {
+  window.history.replaceState(null, "", "/admin?section=members");
+  const agent = createAgent();
+  render(<AdminPanel />);
+  // "closed" is not a control: it lists the sections that are not open.
+  const parts = agent
+    .snapshot()
+    .filter((part) => !part.offPage && part.component !== "closed");
+  expect(parts.filter((part) => !part.label)).toEqual([]);
+  expect(parts.map((part) => part.label)).toEqual(
+    expect.arrayContaining([
+      "Admin sections",
+      "Trusted Lender Priya S.",
+      "Trusted Lender Ben O.",
+    ]),
+  );
+});

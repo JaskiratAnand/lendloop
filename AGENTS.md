@@ -36,3 +36,9 @@ work.
 
 <!-- To turn this off, run npx convex ai-files disable. -->
 <!-- END:convex-agent-rules -->
+
+## ui-sdk
+
+Interactive parts come from `@ui-sdk/react`. Before using it, follow the ui-sdk skill if it's installed, and read `node_modules/@ui-sdk/react/docs/llms.txt`. To build a new component, also search `node_modules/@ui-sdk/react/docs/core.md` by heading, and read `rendering.md` next to it.
+
+Use the wrappers in `src/components/ui/` where one exists. The theme lives in `src/app/globals.css`.

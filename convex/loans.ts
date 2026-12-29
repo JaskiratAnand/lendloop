@@ -9,6 +9,8 @@ import {
   blocksDates,
   canPerform,
   findDateProblem,
+  isOpen,
+  LOAN_STATUSES,
   type LoanAction,
   type Party,
 } from "./lib/loanRules";
@@ -22,6 +24,8 @@ const rateLimiter = new RateLimiter(components.rateLimiter, {
 });
 
 const MAX_LOANS_SHOWN = 100;
+const MAX_OPEN_LOANS = 200;
+const MAX_PAST_LOANS = 50;
 
 type Loan = Doc<"loans">;
 
@@ -228,7 +232,9 @@ async function describeLoan(ctx: QueryCtx, loan: Loan) {
   return {
     _id: loan._id,
     _creationTime: loan._creationTime,
+    toolId: loan.toolId,
     toolName: tool?.name ?? "Deleted tool",
+    category: tool?.category ?? ("other" as const),
     startDate: loan.startDate,
     endDate: loan.endDate,
     status: loan.status,
@@ -250,49 +256,42 @@ async function describeLoanFor(ctx: QueryCtx, loan: Loan, party: Party) {
   };
 }
 
+/**
+ * Reads each status on its own, so a long history cannot crowd out open loans.
+ * Those start with the oldest, because a late loan must never be left out.
+ */
+async function listLoansOf(ctx: QueryCtx, user: Doc<"users">, party: Party) {
+  const loans = await Promise.all(
+    LOAN_STATUSES.map((status) => {
+      const all = ctx.db.query("loans");
+      const own =
+        party === "lender"
+          ? all.withIndex("by_lender_and_status", (q) =>
+              q.eq("lenderId", user._id).eq("status", status),
+            )
+          : all.withIndex("by_borrower_and_status", (q) =>
+              q.eq("borrowerId", user._id).eq("status", status),
+            );
+      return isOpen({ status })
+        ? own.order("asc").take(MAX_OPEN_LOANS)
+        : own.order("desc").take(MAX_PAST_LOANS);
+    }),
+  );
+  return await Promise.all(
+    loans.flat().map((loan) => describeLoanFor(ctx, loan, party)),
+  );
+}
+
 /** "My requests": tools I asked to borrow. */
 export const listMine = userQuery({
   args: {},
-  handler: async (ctx) => {
-    const loans = await ctx.db
-      .query("loans")
-      .withIndex("by_borrower_and_status", (q) =>
-        q.eq("borrowerId", ctx.user._id),
-      )
-      .order("desc")
-      .take(MAX_LOANS_SHOWN);
-    return await Promise.all(
-      loans.map((loan) => describeLoanFor(ctx, loan, "borrower")),
-    );
-  },
+  handler: async (ctx) => await listLoansOf(ctx, ctx.user, "borrower"),
 });
 
 /** "Incoming requests": what others asked to borrow from me. */
 export const listIncoming = userQuery({
   args: {},
-  handler: async (ctx) => {
-    const loans = await ctx.db
-      .query("loans")
-      .withIndex("by_lender_and_status", (q) => q.eq("lenderId", ctx.user._id))
-      .order("desc")
-      .take(MAX_LOANS_SHOWN);
-    return await Promise.all(
-      loans.map((loan) => describeLoanFor(ctx, loan, "lender")),
-    );
-  },
-});
-
-export const countPendingIncoming = userQuery({
-  args: {},
-  handler: async (ctx) => {
-    const pending = await ctx.db
-      .query("loans")
-      .withIndex("by_lender_and_status", (q) =>
-        q.eq("lenderId", ctx.user._id).eq("status", "requested"),
-      )
-      .take(MAX_LOANS_SHOWN);
-    return pending.length;
-  },
+  handler: async (ctx) => await listLoansOf(ctx, ctx.user, "lender"),
 });
 
 export const listAll = adminQuery({

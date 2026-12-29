@@ -1,24 +1,49 @@
+import { Button as BaseButton } from "@ui-sdk/react/button";
+
 const VARIANTS = {
-  primary: "bg-tape text-ink hover:bg-tape-deep",
-  secondary: "border border-line bg-white text-ink hover:border-ink",
-  quiet: "text-muted hover:bg-panel hover:text-ink",
-  danger: "bg-danger text-white hover:opacity-90",
+  primary: "border-transparent bg-tool text-ink hover:bg-tool-light",
+  secondary: "border-edge bg-white text-ink hover:border-ink",
+  quiet: "border-transparent bg-transparent text-ink hover:bg-panel",
+  danger: "border-transparent bg-danger text-white hover:bg-danger-deep",
+  /** On the green board. */
+  board:
+    "border-white/50 bg-transparent text-white hover:border-white hover:bg-white/10",
 };
 
-export function buttonClass(variant: keyof typeof VARIANTS = "secondary") {
-  return `inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 text-sm font-semibold transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50 ${VARIANTS[variant]}`;
+const SIZES = {
+  small: "h-10 px-4 text-sm",
+  normal: "h-11 px-5 text-base",
+  large: "h-12 px-6 text-lg",
+};
+
+type Look = { variant?: keyof typeof VARIANTS; size?: keyof typeof SIZES };
+
+/** For dialog triggers and close parts, which are buttons of their own. */
+export function buttonClass({
+  variant = "secondary",
+  size = "small",
+}: Look = {}) {
+  return `rounded-md font-bold whitespace-nowrap transition-[background-color,border-color,color,scale] duration-150 active:not-data-disabled:scale-[0.98] ${SIZES[size]} ${VARIANTS[variant]}`;
 }
 
+/**
+ * Return a promise from `onClick` and the button waits for it. For a link, pass
+ * `render={<Link href="…" />}`.
+ */
 export function Button({
   variant,
-  type = "button",
-  className = "",
+  size,
+  isFlush = false,
   ...props
-}: React.ComponentProps<"button"> & { variant?: keyof typeof VARIANTS }) {
+}: Omit<React.ComponentProps<typeof BaseButton>, "className"> &
+  Look & {
+    /** Puts the text, not the button's invisible edge, in line with the rest. */
+    isFlush?: boolean;
+  }) {
   return (
-    <button
-      type={type}
-      className={`${buttonClass(variant)} ${className}`}
+    <BaseButton
+      focusableWhenDisabled
+      className={`${buttonClass({ variant, size })} ${isFlush ? "-ml-4" : ""}`}
       {...props}
     />
   );

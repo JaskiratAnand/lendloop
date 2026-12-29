@@ -7,6 +7,7 @@ import {
   type Category,
   type Condition,
 } from "./lib/catalog";
+import { LOAN_STATUSES } from "./lib/loanRules";
 
 const keysOf = <Key extends string>(record: Record<Key, string>) =>
   Object.keys(record) as Key[];
@@ -47,7 +48,7 @@ export default defineSchema({
     status: literals("listed", "removed"),
     removedBy: v.optional(v.id("users")),
   })
-    .index("by_status_and_category", ["status", "category"])
+    .index("by_status", ["status"])
     .index("by_owner_and_status", ["ownerId", "status"]),
 
   // A borrow request and the loan it turns into are one document.
@@ -57,13 +58,7 @@ export default defineSchema({
     borrowerId: v.id("users"),
     startDate: v.string(),
     endDate: v.string(),
-    status: literals(
-      "requested",
-      "approved",
-      "declined",
-      "cancelled",
-      "returned",
-    ),
+    status: literals(...LOAN_STATUSES),
   })
     .index("by_tool_and_status", ["toolId", "status"])
     .index("by_lender_and_status", ["lenderId", "status"])

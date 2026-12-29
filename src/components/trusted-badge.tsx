@@ -1,11 +1,10 @@
 import { BadgeCheck } from "lucide-react";
-import { Badge } from "./ui/badge";
 
 export function TrustedBadge() {
   return (
-    <Badge tone="ok">
-      <BadgeCheck size={14} aria-hidden />
+    <span className="inline-flex items-center gap-1 font-bold whitespace-nowrap text-ink">
+      <BadgeCheck size={18} aria-hidden className="fill-tool" />
       Trusted Lender
-    </Badge>
+    </span>
   );
 }

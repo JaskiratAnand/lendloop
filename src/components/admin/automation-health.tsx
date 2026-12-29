@@ -1,6 +1,7 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
+import { toast } from "@ui-sdk/react/toast";
 import { useMutation, useQuery } from "convex/react";
 import { CircleCheck, TriangleAlert } from "lucide-react";
 import { formatAgo } from "@/lib/format";
@@ -25,7 +26,7 @@ export function AutomationHealth() {
   const now = useNow();
   const health = useQuery(api.automation.getHealth);
   const retryFailed = useMutation(api.notifications.retryFailed);
-  const { submit, isPending, error } = useSubmit();
+  const { submit, error } = useSubmit();
 
   if (health === undefined) return <ListSkeleton />;
   const { remindersLastRanAt, failedNotifications, workflowErrors } = health;
@@ -37,7 +38,7 @@ export function AutomationHealth() {
     <div className="space-y-10">
       <p
         className={`flex items-start gap-3 rounded-md px-4 py-3 text-sm ${
-          isStale ? "bg-danger-soft text-danger" : "bg-ok-soft text-ok"
+          isStale ? "bg-danger-soft text-danger" : "bg-panel text-board"
         }`}
       >
         {isStale ? (
@@ -53,7 +54,7 @@ export function AutomationHealth() {
       </p>
 
       <section>
-        <h2 className="mb-2 text-lg font-bold">
+        <h2 className="mb-2 text-lg font-extrabold">
           Emails that were not delivered
         </h2>
         <ErrorMessage message={error} />
@@ -69,7 +70,7 @@ export function AutomationHealth() {
                 className="flex flex-wrap items-center justify-between gap-3 py-4"
               >
                 <div className="min-w-0 flex-1 basis-64">
-                  <p className="font-semibold">
+                  <p className="font-bold">
                     {KIND_LABELS[notification.kind]}: {notification.toolName}
                   </p>
                   <p className="text-sm break-words text-muted">
@@ -79,14 +80,20 @@ export function AutomationHealth() {
                 </div>
                 {notification.canRetry ? (
                   <Button
-                    disabled={isPending}
                     onClick={() =>
-                      submit(() =>
-                        retryFailed({ notificationId: notification._id }),
-                      )
+                      submit(async () => {
+                        await retryFailed({ notificationId: notification._id });
+                        toast.success("The email is on its way again");
+                      })
                     }
                   >
-                    Send again
+                    <span>
+                      Send again{" "}
+                      <span className="sr-only">
+                        {KIND_LABELS[notification.kind]},{" "}
+                        {notification.toolName}
+                      </span>
+                    </span>
                   </Button>
                 ) : (
                   <p className="text-sm text-muted">Retried by the next run</p>
@@ -98,7 +105,7 @@ export function AutomationHealth() {
       </section>
 
       <section>
-        <h2 className="mb-2 text-lg font-bold">Failed n8n runs</h2>
+        <h2 className="mb-2 text-lg font-extrabold">Failed n8n runs</h2>
         {workflowErrors.length === 0 ? (
           <p className="text-sm text-muted">
             None. The n8n error workflow reports failures here.
@@ -107,7 +114,7 @@ export function AutomationHealth() {
           <ul className="divide-y divide-line border-y border-line">
             {workflowErrors.map((run) => (
               <li key={run._id} className="py-4">
-                <p className="font-semibold">{run.workflowName}</p>
+                <p className="font-bold">{run.workflowName}</p>
                 <p className="text-sm break-words text-muted">
                   {run.message} At step &ldquo;{run.nodeName}&rdquo;, execution{" "}
                   {run.executionId}, {formatAgo(run.at, now)}

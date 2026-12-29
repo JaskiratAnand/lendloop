@@ -1,6 +1,11 @@
 "use client";
 
-/** A row of mutually exclusive choices: category filters, admin sections. */
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "@ui-sdk/react/segmented-control";
+
+/** Mutually exclusive choices on the green board, such as a filter. */
 export function ChoiceBar<Value extends string>({
   label,
   options,
@@ -13,18 +18,21 @@ export function ChoiceBar<Value extends string>({
   onChange: (value: Value) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
+    <SegmentedControl
+      aria-label={label}
+      value={value}
+      onValueChange={(next) => next && onChange(next as Value)}
+      className="-ml-3.5 flex flex-wrap gap-1 border-0 bg-transparent p-0"
+    >
       {(Object.entries(options) as [Value, string][]).map(([option, text]) => (
-        <button
+        <SegmentedControlItem
           key={option}
-          type="button"
-          aria-pressed={option === value}
-          onClick={() => onChange(option)}
-          className="min-h-9 rounded-full border border-line px-3.5 text-sm font-medium transition-colors duration-150 hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white"
+          value={option}
+          className="h-10 flex-none rounded-md px-3.5 text-[0.9375rem] font-bold text-board-text transition-colors duration-200 hover:text-white data-checked:bg-white data-checked:text-ink data-checked:shadow-none"
         >
           {text}
-        </button>
+        </SegmentedControlItem>
       ))}
-    </div>
+    </SegmentedControl>
   );
 }

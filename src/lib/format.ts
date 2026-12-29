@@ -15,6 +15,22 @@ export function formatRange(startDate: string, endDate: string): string {
     : `${formatDay(startDate)} to ${formatDay(endDate)}`;
 }
 
+export function formatDays(count: number): string {
+  return count === 1 ? "1 day" : `${count} days`;
+}
+
+const list = new Intl.ListFormat("en");
+
+/** "Mia L. and Ben O." */
+export function formatNames(names: string[]): string {
+  return list.format(names);
+}
+
+/** "Priya S." -> "Priya". Other names stay whole. */
+export function formatFirstName(publicName: string): string {
+  return publicName.replace(/ \p{L}\.$/u, "");
+}
+
 const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 
 /** "2 days ago", "yesterday", "just now". */

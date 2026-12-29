@@ -1,39 +1,61 @@
-const CONTROL =
-  "w-full rounded-md border border-line bg-white px-3 py-2 text-base text-ink placeholder:text-muted hover:border-muted focus-visible:border-ink sm:text-sm";
+"use client";
+
+import { Field, FieldError, FieldLabel } from "@ui-sdk/react/field";
+import { Input } from "@ui-sdk/react/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectItemIndicator,
+  SelectTrigger,
+  SelectValue,
+} from "@ui-sdk/react/select";
+import { Textarea } from "@ui-sdk/react/textarea";
+
+type Labels = {
+  label: string;
+  /** Shown when a required field is left empty. */
+  missing?: string;
+};
 
 function Labelled({
   label,
+  missing,
   children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
+}: Labels & { children: React.ReactNode }) {
   return (
-    <label className="block">
-      <span className="mb-1.5 block text-sm font-semibold">{label}</span>
+    <Field>
+      <FieldLabel className="text-sm font-bold">{label}</FieldLabel>
       {children}
-    </label>
+      {missing && (
+        <FieldError match="valueMissing" className="text-sm">
+          {missing}
+        </FieldError>
+      )}
+    </Field>
   );
 }
 
 export function TextField({
   label,
+  missing,
   ...props
-}: { label: string } & React.ComponentProps<"input">) {
+}: Labels & React.ComponentProps<typeof Input>) {
   return (
-    <Labelled label={label}>
-      <input className={CONTROL} {...props} />
+    <Labelled label={label} missing={missing}>
+      <Input required={missing !== undefined} {...props} />
     </Labelled>
   );
 }
 
 export function TextAreaField({
   label,
+  missing,
   ...props
-}: { label: string } & React.ComponentProps<"textarea">) {
+}: Labels & React.ComponentProps<typeof Textarea>) {
   return (
-    <Labelled label={label}>
-      <textarea className={CONTROL} rows={3} {...props} />
+    <Labelled label={label} missing={missing}>
+      <Textarea rows={3} required={missing !== undefined} {...props} />
     </Labelled>
   );
 }
@@ -41,21 +63,38 @@ export function TextAreaField({
 /** Options come straight from the `{ value: label }` maps in the catalog. */
 export function SelectField({
   label,
+  missing,
   options,
   ...props
-}: {
-  label: string;
+}: Labels & {
   options: Record<string, string>;
-} & React.ComponentProps<"select">) {
+  name: string;
+  defaultValue?: string;
+}) {
+  const items = Object.entries(options).map(([value, text]) => ({
+    value,
+    label: text,
+  }));
   return (
-    <Labelled label={label}>
-      <select className={CONTROL} {...props}>
-        {Object.entries(options).map(([value, text]) => (
-          <option key={value} value={value}>
-            {text}
-          </option>
-        ))}
-      </select>
+    <Labelled label={label} missing={missing}>
+      <Select
+        items={items}
+        placeholder="Choose one"
+        required={missing !== undefined}
+        {...props}
+      >
+        <SelectTrigger className="pointer-coarse:text-base">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {items.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+              <SelectItemIndicator />
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </Labelled>
   );
 }

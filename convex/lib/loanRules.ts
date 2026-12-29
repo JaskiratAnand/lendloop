@@ -9,12 +9,15 @@ import { daysBetween, isIsoDate } from "./dates";
 export const MAX_LOAN_DAYS = 30;
 export const MAX_DAYS_AHEAD = 180;
 
-export type LoanStatus =
-  | "requested"
-  | "approved"
-  | "declined"
-  | "cancelled"
-  | "returned";
+export const LOAN_STATUSES = [
+  "requested",
+  "approved",
+  "declined",
+  "cancelled",
+  "returned",
+] as const;
+
+export type LoanStatus = (typeof LOAN_STATUSES)[number];
 
 export type LoanAction = "approve" | "decline" | "cancel" | "markReturned";
 
@@ -47,6 +50,11 @@ export function canPerform(
   }
 }
 
+/** Still going somewhere: waiting for an answer, or agreed and not finished. */
+export function isOpen(loan: { status: LoanStatus }): boolean {
+  return loan.status === "requested" || loan.status === "approved";
+}
+
 export function isOverdue(loan: LoanState, today: string): boolean {
   return loan.status === "approved" && loan.endDate < today;
 }
@@ -70,19 +78,22 @@ export function findDateProblem(
   return null;
 }
 
-/**
- * Whether an approved loan blocks the requested dates. A tool that is overdue is
- * still out today, whatever its end date says.
- */
+/** An overdue tool is still out today, whatever its end date says. */
+export function occupiedUntil(
+  approvedLoan: { endDate: string },
+  today: string,
+): string {
+  return approvedLoan.endDate < today ? today : approvedLoan.endDate;
+}
+
+/** Whether an approved loan blocks the requested dates. */
 export function blocksDates(
   approvedLoan: DateRange,
   requested: DateRange,
   today: string,
 ): boolean {
-  const occupiedUntil =
-    approvedLoan.endDate < today ? today : approvedLoan.endDate;
   return (
-    requested.startDate <= occupiedUntil &&
+    requested.startDate <= occupiedUntil(approvedLoan, today) &&
     approvedLoan.startDate <= requested.endDate
   );
 }

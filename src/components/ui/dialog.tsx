@@ -1,54 +1,82 @@
 "use client";
 
+import {
+  Dialog as BaseDialog,
+  DialogBackdrop,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from "@ui-sdk/react/dialog";
+import { toast } from "@ui-sdk/react/toast";
 import { X } from "lucide-react";
-import { useEffect, useId, useRef } from "react";
+import { useState } from "react";
+import { buttonClass } from "./button";
 
-/**
- * A native modal dialog: focus trapping, Escape and the top layer come from the
- * browser. Mount it to open it.
- */
+/** On a phone, an earlier message would cover the dialog's fields. */
+export function clearMessages(isOpen: boolean) {
+  if (isOpen) toast.dismiss();
+}
+
+export const BACKDROP_CLASS =
+  "transition-opacity duration-200 data-starting-style:opacity-0 data-ending-style:opacity-0";
+
+// A sheet on a phone is moved by ui-sdk, so only the centered dialog animates.
+export const DIALOG_CLASS =
+  "surface wrap-anywhere w-[min(28rem,calc(100%-2rem))] rounded-xl border-0 p-6 shadow-raised not-data-[presentation=sheet]:transition-[opacity,translate] not-data-[presentation=sheet]:duration-200 not-data-[presentation=sheet]:data-starting-style:translate-y-3 not-data-[presentation=sheet]:data-starting-style:opacity-0 not-data-[presentation=sheet]:data-ending-style:opacity-0 data-[presentation=sheet]:w-full data-[presentation=sheet]:max-w-none data-[presentation=sheet]:rounded-b-none data-[presentation=sheet]:pb-[max(1.5rem,env(safe-area-inset-bottom))]";
+
+/** A task over the page: centered on a computer, a sheet on a phone. */
 export function Dialog({
+  trigger,
+  triggerVariant,
   title,
-  onClose,
+  description,
   children,
 }: {
+  trigger: React.ReactNode;
+  triggerVariant?: "primary" | "secondary" | "board";
   title: string;
-  onClose: () => void;
-  children: React.ReactNode;
+  description?: string;
+  /** Mounted only while the dialog is open, so its state starts fresh. */
+  children: (close: () => void) => React.ReactNode;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-
-  useEffect(() => {
-    const dialog = ref.current;
-    dialog?.showModal();
-    return () => dialog?.close();
-  }, []);
+  const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <dialog
-      ref={ref}
-      aria-labelledby={titleId}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
+    <BaseDialog
+      open={isOpen}
+      onOpenChange={(next) => {
+        clearMessages(next);
+        setIsOpen(next);
       }}
-      className="m-auto w-[min(30rem,calc(100vw-2rem))] rounded-lg bg-white p-6 text-ink shadow-[0_16px_48px_rgb(27_30_26/0.22)] backdrop:bg-ink/40"
+      presentation="auto"
     >
-      <div className="mb-5 flex items-start justify-between gap-4">
-        <h2 id={titleId} className="text-xl font-bold">
-          {title}
-        </h2>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="-m-2 rounded-md p-2 text-muted hover:bg-panel hover:text-ink"
-        >
-          <X size={20} aria-hidden />
-        </button>
-      </div>
-      {children}
-    </dialog>
+      <DialogTrigger className={buttonClass({ variant: triggerVariant })}>
+        {trigger}
+      </DialogTrigger>
+      <DialogBackdrop className={BACKDROP_CLASS} />
+      <DialogContent className={DIALOG_CLASS}>
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <DialogTitle className="text-xl font-extrabold break-words">
+              {title}
+            </DialogTitle>
+            {description && (
+              <DialogDescription className="mt-1 text-sm">
+                {description}
+              </DialogDescription>
+            )}
+          </div>
+          <DialogClose
+            aria-label="Close"
+            className={`-mt-1.5 -mr-2 shrink-0 ${buttonClass({ variant: "quiet" })}`}
+          >
+            <X aria-hidden />
+          </DialogClose>
+        </div>
+        {children(() => setIsOpen(false))}
+      </DialogContent>
+    </BaseDialog>
   );
 }

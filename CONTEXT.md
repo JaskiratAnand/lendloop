@@ -1,0 +1,135 @@
+# Context
+
+How LendLoop works inside, and why it was built this way. To run the project, start with the [README](README.md).
+
+- [Where things are](#where-things-are)
+- [Loan rules](#loan-rules)
+- [Automation](#automation)
+- [Reliability](#reliability)
+- [Security](#security)
+- [Who sees what](#who-sees-what)
+- [Environment variables](#environment-variables)
+- [Working on the project](#working-on-the-project)
+
+## Where things are
+
+| Path | Contents |
+| --- | --- |
+| `convex/lib/loanRules.ts` | The lending rules as pure functions. Mutations enforce them, and the UI uses the same ones to decide which buttons to show |
+| `convex/lib/functions.ts` | `userQuery`, `userMutation`, `adminQuery`, `adminMutation`: authentication and role checks |
+| `convex/tools.ts`, `loans.ts`, `users.ts` | What the app can do |
+| `convex/notifications.ts` | The outbox: queueing, signing, retries, claims, results |
+| `convex/reminders.ts` | Which loans are overdue, and one reminder per loan per day |
+| `convex/http.ts` | The endpoints n8n calls, all behind signature checks |
+| `n8n/workflows/` | Four exported workflows |
+| `src/` | Next.js app. Pages are thin, components hold the UI |
+
+## Loan rules
+
+These are decisions the brief left open.
+
+- **Only the lender marks a loan as returned.** Otherwise a borrower could silence their own reminders.
+- **Approving a request declines overlapping ones,** and those borrowers are told right away.
+- **An overdue tool stays unavailable** until it is returned, whatever its end date says.
+- **Loans last up to 30 days** and can be booked up to 180 days ahead.
+- **Contact details unlock on approval,** because people have to arrange the hand-over somehow.
+- **Deleting a listing hides it,** so past loans keep their history. Owners cannot delete a tool with an active or upcoming loan. Admins can remove any listing, and a running loan stays open until the tool is back.
+- **One neighborhood, one time zone.** It is UTC by default. Change `NEIGHBORHOOD_TIME_ZONE` in `convex/lib/dates.ts` and `GENERIC_TIMEZONE` in `docker-compose.yml` together.
+
+## Automation
+
+| Workflow | Trigger | Does |
+| --- | --- | --- |
+| Borrow request notifications | Webhook from Convex | Verify signature, respond 202, claim, email, report result |
+| Overdue reminders | Daily at 09:00, with a catch-up at 12:00 | Fetch overdue loans, then claim, email and report each one |
+| Automation errors | Any failed run of the two above | Email the operator and report to Convex |
+| Signed request to Convex | Called by the others | The one place that signs, sends and retries calls to Convex |
+
+## Reliability
+
+**A status change and its notification are saved together.** Both are written in one Convex transaction, so one cannot exist without the other. The `notifications` table is an outbox: a row stays open until n8n reports that the email was sent. A 202 from n8n does not count as delivered.
+
+**Retries do not depend on the failing part.** Each delivery attempt schedules the next one before it starts. If the webhook call crashes, n8n is down, or n8n accepts the event and then dies, the next attempt still happens. After five attempts, a little over two hours in all, the row becomes `failed` and an admin can send it again.
+
+**Duplicates are harmless.** Every notification has a unique key: `loan:status` for requests, `loan:day` for reminders. Before sending, n8n claims the notification for ten minutes.
+
+- Two overlapping runs: only one gets the claim.
+- The same run repeats a claim because a response got lost: it succeeds.
+- A write-back arrives twice: the second changes nothing.
+
+One gap remains. If an email is sent but all three attempts to report it back fail, the claim expires and the email is sent again. For messages between neighbors, a rare duplicate is better than a missing one.
+
+**Failures are visible.**
+
+| What breaks | Where it shows |
+| --- | --- |
+| Email server | Loan activity, Admin > Automation, failed run in n8n |
+| n8n | Admin > Automation, once retries run out |
+| Convex | Email to the operator, failed run in n8n |
+| The reminder schedule never fires | Admin > Automation warns when the workflow has been silent for 26 hours |
+
+The last one matters because a schedule that does not run raises no error.
+
+## Security
+
+**Access control lives in Convex.** Every client-callable function is built with one of four wrappers that load the user and check the role before the handler runs. The only exception is the public tool list. Ownership is then checked per document, from the verified token and never from an argument. Hiding a button is only a convenience.
+
+**Nobody can become an admin through the app.** New users are always `user`. Roles change only through an internal function that needs deployment access. Admins also cannot act on other people's loans, because the brief does not give them that.
+
+**Requests are signed in both directions** with HMAC-SHA256 and a separate secret per direction, so one leaked key does not open both.
+
+- Timestamps are part of the signature and expire after five minutes.
+- Calls to Convex also sign the method and path, so a signature for one endpoint does not work on another.
+- Signatures are compared in constant time and checked over the raw body, before parsing.
+- Missing, stale and wrong signatures all get the same 401.
+
+**Secrets stay out of the repository.** The exported workflows only reference credentials by ID. The export script refuses to write a file that contains a secret. The n8n server never sees the signing secrets as environment variables: a one-shot container stores them as encrypted credentials and exits.
+
+**Abuse is limited.** Each borrow request emails someone, so requests are rate limited per person, including request-and-cancel loops. Profiles need a verified email address, so nobody can point reminders at someone else's inbox.
+
+## Who sees what
+
+| Who | Sees | Does not see |
+| --- | --- | --- |
+| Visitors | Name and category of available tools | Everything else. A return validator rejects extra fields |
+| Members | Listings, "Priya S.", booked dates | Email addresses, full surnames, who booked |
+| The two parties of an approved loan | Each other's email address, until the tool is returned | |
+| Admins | All loans and members | Email addresses |
+| n8n | Recipient's first name and email, tool name, dates, and for request emails "Ben B." as the other party | User IDs, descriptions, roles |
+
+Error messages from mail servers often quote addresses, so addresses are removed before errors are stored. n8n deletes its execution logs after three days.
+
+## Environment variables
+
+You set the two Clerk keys. `.env.example` already holds the Clerk page settings, and `pnpm run setup` takes care of the rest. You can run it again at any time, because it keeps existing secrets. Stop `pnpm run dev:convex` first.
+
+| Variable | Lives in | Purpose |
+| --- | --- | --- |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | `.env.local` | Clerk, public |
+| `CLERK_SECRET_KEY` | `.env.local` | Clerk, server only |
+| `NEXT_PUBLIC_CLERK_SIGN_IN_URL`, `..._SIGN_UP_URL` | `.env.local` | LendLoop's own sign-in and sign-up pages |
+| `NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL`, `..._SIGN_UP_FALLBACK_REDIRECT_URL` | `.env.local` | Where people land after signing in or up |
+| `NEXT_PUBLIC_CONVEX_URL` | `.env.local` | Written by the Convex CLI |
+| `CLERK_JWT_ISSUER_DOMAIN` | Convex | Whose tokens to trust. Derived from the publishable key |
+| `N8N_WEBHOOK_URL` | Convex | Where to send request notifications |
+| `CONVEX_TO_N8N_SECRET` | Convex, n8n credential | Signs webhooks |
+| `N8N_TO_CONVEX_SECRET` | Convex, n8n credential | Signs calls back to Convex |
+| `N8N_ENCRYPTION_KEY` | `n8n/n8n.env` | Encrypts credentials stored in n8n |
+| `SMTP_*` | `n8n/credentials.env`, n8n credential | Mailpit by default. Point it at a real provider to send real email |
+
+## Working on the project
+
+| Command | Does |
+| --- | --- |
+| `pnpm test` | Access control, booking rules, signatures, retries and idempotency |
+| `pnpm run typecheck` | Checks types |
+| `pnpm run lint` | Checks the code with oxlint |
+| `pnpm run format` | Formats the code with oxfmt. `pnpm run format:check` only reports |
+| `pnpm run reminders:run` | Runs the overdue reminder workflow now |
+| `pnpm run n8n:export` | Saves workflow edits made in the n8n editor |
+
+- **Export workflow edits before the next `docker compose up`.** Starting the stack reloads the workflows from the repository and overwrites what is in n8n.
+- **The n8n editor** is at http://localhost:5678. It asks you to create a local owner account the first time.
+- **An overdue loan comes from the demo data,** because the app refuses to book dates in the past.
+- **On Linux,** n8n reaches Convex through `host.docker.internal`. If a firewall blocks traffic from Docker to the host, allow port 3211.
+- **`@types/node` stays on 24,** so the types do not offer Node features that supported versions lack.

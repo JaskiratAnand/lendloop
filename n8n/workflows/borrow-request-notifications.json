@@ -1,0 +1,592 @@
+{
+  "id": "lendloopNotifications",
+  "name": "LendLoop: borrow request notifications",
+  "active": true,
+  "nodes": [
+    {
+      "id": "receive",
+      "name": "Note: receive",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -280
+      ],
+      "parameters": {
+        "content": "## 1. Receive and verify\nConvex calls this webhook when a request is created or changes status. The signature covers the **raw** body, so it is checked before anything is parsed: `HMAC-SHA256(secret, timestamp.rawBody)`.\n\nA valid event gets 202 straight away. Convex does not treat that as delivered: it keeps retrying until step 2 reports `sent`.",
+        "width": 1060,
+        "height": 220
+      }
+    },
+    {
+      "id": "deliver",
+      "name": "Note: deliver",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        -280
+      ],
+      "parameters": {
+        "content": "## 2. Claim, send, report back\nThe claim makes duplicates harmless: of two runs for the same notification only one gets `claimed: true`.\n\nIf SMTP still fails after 3 tries, the failure is reported to Convex (which schedules another attempt) and the run is failed on purpose, so the error workflow fires.",
+        "width": 1160,
+        "height": 220
+      }
+    },
+    {
+      "id": "webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "borrow-request-notifications",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "webhookId": "lendloop-borrow-request-notifications"
+    },
+    {
+      "id": "raw",
+      "name": "Read raw body",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        200,
+        0
+      ],
+      "parameters": {
+        "operation": "text",
+        "destinationKey": "rawBody",
+        "options": {}
+      }
+    },
+    {
+      "id": "hmac",
+      "name": "Compute signature",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        400,
+        0
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $('Webhook').item.json.headers['x-lendloop-timestamp'] }}.{{ $json.rawBody }}",
+        "dataPropertyName": "expected",
+        "encoding": "hex"
+      },
+      "credentials": {
+        "crypto": {
+          "id": "lendloopVerifyKey",
+          "name": "LendLoop: verify Convex webhooks"
+        }
+      }
+    },
+    {
+      "id": "verify",
+      "name": "Verify signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Compares in constant time and rejects anything older than five minutes.\nconst MAX_AGE_SECONDS = 300;\nconst headers = $('Webhook').item.json.headers;\nconst received = String(headers['x-lendloop-signature'] ?? '');\nconst timestamp = Number(headers['x-lendloop-timestamp']);\nconst expected = $json.expected;\n\nlet difference = received.length ^ expected.length;\nfor (let i = 0; i < expected.length; i++) {\n  difference |= expected.charCodeAt(i) ^ (received.charCodeAt(i) || 0);\n}\nconst isFresh = Math.abs(Date.now() / 1000 - timestamp) <= MAX_AGE_SECONDS;\nconst isAuthentic = difference === 0 && isFresh;\n\n// Nothing is parsed or passed on unless the signature checks out.\nreturn { json: { isAuthentic, event: isAuthentic ? JSON.parse($json.rawBody) : null } };"
+      }
+    },
+    {
+      "id": "authentic",
+      "name": "Is authentic?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        800,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "authentic-c",
+              "leftValue": "={{ $json.isAuthentic }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "r202",
+      "name": "Respond 202",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1140,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{ \"accepted\": true }",
+        "options": {
+          "responseCode": 202
+        }
+      }
+    },
+    {
+      "id": "r401",
+      "name": "Respond 401",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1140,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{ \"error\": \"invalid_signature\" }",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    },
+    {
+      "id": "claim",
+      "name": "Claim notification",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1340,
+        0
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lendloopSignedRequest"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "method": "POST",
+            "path": "/automation/notifications/claim",
+            "body": "={{ JSON.stringify({ notificationId: $('Verify signature').item.json.event.notificationId, runId: $execution.id }) }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "method",
+              "displayName": "method",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "path",
+              "displayName": "path",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "body",
+              "displayName": "body",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "claimed",
+      "name": "Claimed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "claimed-c",
+              "leftValue": "={{ $json.claimed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "write",
+      "name": "Write email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1740,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const event = $('Verify signature').item.json.event;\nconst { recipient, otherPartyName, toolName, startDate, endDate } = event;\nconst dates = startDate === endDate ? `on ${startDate}` : `from ${startDate} to ${endDate}`;\n\nconst templates = {\n  request_created: {\n    subject: `${otherPartyName} would like to borrow your ${toolName}`,\n    lines: [`${otherPartyName} asked to borrow your ${toolName} ${dates}.`, 'Approve or decline it under \"Incoming requests\" in LendLoop.'],\n  },\n  request_approved: {\n    subject: `Approved: ${toolName}`,\n    lines: [`${otherPartyName} is lending you the ${toolName} ${dates}.`, 'Their contact details are under \"My requests\" in LendLoop.'],\n  },\n  request_declined: {\n    subject: `Not available: ${toolName}`,\n    lines: [`Your request for the ${toolName} ${dates} could not be granted.`, 'There may be another one nearby on LendLoop.'],\n  },\n  request_cancelled: {\n    subject: `Cancelled: ${toolName}`,\n    lines: [`${otherPartyName} cancelled the loan of the ${toolName} ${dates}.`, 'There is nothing you need to do.'],\n  },\n  loan_returned: {\n    subject: `Returned: ${toolName}`,\n    lines: [`${otherPartyName} confirmed that the ${toolName} is back.`, 'Thanks for taking care of it.'],\n  },\n};\n\nconst template = templates[event.kind];\nif (!template) throw new Error(`No email template for \"${event.kind}\"`);\n\nreturn {\n  json: {\n    to: recipient.email,\n    subject: template.subject,\n    text: [`Hi ${recipient.firstName},`, ...template.lines, 'LendLoop'].join('\\n\\n'),\n  },\n};"
+      }
+    },
+    {
+      "id": "email",
+      "name": "Send email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1940,
+        0
+      ],
+      "parameters": {
+        "fromEmail": "LendLoop <notifications@lendloop.example>",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lendloopSmtp",
+          "name": "LendLoop: SMTP"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "sent",
+      "name": "Report sent",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2160,
+        -20
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lendloopSignedRequest"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "method": "POST",
+            "path": "/automation/notifications/result",
+            "body": "={{ JSON.stringify({ notificationId: $('Claim notification').item.json.notificationId, runId: $execution.id, status: 'sent' }) }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "method",
+              "displayName": "method",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "path",
+              "displayName": "path",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "body",
+              "displayName": "body",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "failed",
+      "name": "Report failure",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2160,
+        180
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lendloopSignedRequest"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "method": "POST",
+            "path": "/automation/notifications/result",
+            "body": "={{ JSON.stringify({ notificationId: $('Claim notification').item.json.notificationId, runId: $execution.id, status: 'failed', error: $json.error?.message ?? String($json.error ?? 'Email could not be sent') }) }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "method",
+              "displayName": "method",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "path",
+              "displayName": "path",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "body",
+              "displayName": "body",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "stop",
+      "name": "Fail this run",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        2360,
+        180
+      ],
+      "parameters": {
+        "errorMessage": "A notification email could not be sent. Convex will retry it."
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Read raw body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read raw body": {
+      "main": [
+        [
+          {
+            "node": "Compute signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute signature": {
+      "main": [
+        [
+          {
+            "node": "Verify signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify signature": {
+      "main": [
+        [
+          {
+            "node": "Is authentic?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is authentic?": {
+      "main": [
+        [
+          {
+            "node": "Respond 202",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 401",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond 202": {
+      "main": [
+        [
+          {
+            "node": "Claim notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim notification": {
+      "main": [
+        [
+          {
+            "node": "Claimed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claimed?": {
+      "main": [
+        [
+          {
+            "node": "Write email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write email": {
+      "main": [
+        [
+          {
+            "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send email": {
+      "main": [
+        [
+          {
+            "node": "Report sent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Report failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report failure": {
+      "main": [
+        [
+          {
+            "node": "Fail this run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "lendloopErrors"
+  },
+  "pinData": {}
+}

@@ -1,0 +1,58 @@
+# n8n plus a local test inbox. Run `npm run setup` first: it creates the env files.
+#
+#   n8n      http://localhost:5678
+#   Mailpit  http://localhost:8025   (every email the workflows send lands here)
+#
+# Ports are published on 127.0.0.1 only, so nothing is exposed to your network.
+
+services:
+  # Loads credentials and workflows from this repository, then exits. The
+  # repository is the source of truth: edits made in the n8n editor are replaced
+  # on the next `docker compose up` unless you run `npm run n8n:export` first.
+  n8n-import:
+    image: docker.n8n.io/n8nio/n8n:3.7.6
+    entrypoint: ["sh", "/lendloop/import.sh"]
+    env_file:
+      - n8n/n8n.env
+      - n8n/credentials.env
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n:/lendloop:ro
+    tmpfs:
+      - /run/credentials:mode=0700,uid=1000,gid=1000
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:3.7.6
+    restart: unless-stopped
+    depends_on:
+      n8n-import:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_started
+    ports:
+      - "127.0.0.1:5678:5678"
+    # Only the encryption key. The signing secrets exist here solely as encrypted
+    # n8n credentials.
+    env_file:
+      - n8n/n8n.env
+    environment:
+      GENERIC_TIMEZONE: UTC # Keep in step with NEIGHBORHOOD_TIME_ZONE in Convex.
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "true"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      # Execution logs contain names and email addresses. Keep them for 3 days.
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "72"
+    volumes:
+      - n8n_data:/home/node/.n8n
+    extra_hosts:
+      # Convex runs on the host. Docker Desktop has this name built in, Linux does not.
+      - "host.docker.internal:host-gateway"
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+
+volumes:
+  n8n_data:

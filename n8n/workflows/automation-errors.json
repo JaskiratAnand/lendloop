@@ -1,0 +1,177 @@
+{
+  "id": "lendloopErrors",
+  "name": "LendLoop: automation errors",
+  "active": true,
+  "nodes": [
+    {
+      "id": "errors",
+      "name": "Note: errors",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -280
+      ],
+      "parameters": {
+        "content": "## When any LendLoop workflow fails\nTells the operator twice, over channels that fail independently:\n\n- by email\n- in the app, under Admin > Automation\n\nIf the email fails, the report to Convex still goes out. If Convex is what is down, the email already left and this run shows as failed in n8n.",
+        "width": 880,
+        "height": 220
+      }
+    },
+    {
+      "id": "trigger",
+      "name": "When a workflow fails",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "summarize",
+      "name": "Summarize",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// A failed trigger has a different shape from a failed execution.\nconst { workflow, execution, trigger } = $json;\nconst error = execution?.error ?? trigger?.error;\nconst message = String(error?.message ?? 'Unknown error').replace(/[^\\s@<>\"']+@[^\\s@<>\"']+/g, '[email]').slice(0, 200);\nconst executionId = String(execution?.id ?? 'trigger');\n\nconst report = {\n  // Generated once per report, so a retried request is recognised as the same one.\n  reportId: `${executionId}-${Date.now()}`,\n  executionId,\n  workflowName: String(workflow?.name ?? 'Unknown workflow'),\n  nodeName: String(execution?.lastNodeExecuted ?? 'Trigger'),\n  message,\n};\n\nreturn {\n  json: {\n    report,\n    subject: `Automation failed: ${report.workflowName}`,\n    text: [\n      `Workflow: ${report.workflowName}`,\n      `Step: ${report.nodeName}`,\n      `Error: ${report.message}`,\n      `Execution: ${report.executionId}`,\n    ].join('\\n'),\n  },\n};"
+      }
+    },
+    {
+      "id": "email",
+      "name": "Email the operator",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "fromEmail": "LendLoop <notifications@lendloop.example>",
+        "toEmail": "operator@lendloop.example",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lendloopSmtp",
+          "name": "LendLoop: SMTP"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "report",
+      "name": "Report to Convex",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lendloopSignedRequest"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "method": "POST",
+            "path": "/automation/workflow-errors",
+            "body": "={{ JSON.stringify($('Summarize').item.json.report) }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "method",
+              "displayName": "method",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "path",
+              "displayName": "path",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "body",
+              "displayName": "body",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When a workflow fails": {
+      "main": [
+        [
+          {
+            "node": "Summarize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize": {
+      "main": [
+        [
+          {
+            "node": "Email the operator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email the operator": {
+      "main": [
+        [
+          {
+            "node": "Report to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

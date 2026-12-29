@@ -78,4 +78,4 @@ Convex holds the data and every rule. When a request changes, Convex saves an em
 - [CONTEXT.md](CONTEXT.md): code map, loan rules, retries, security details and all environment variables
 - [docs/production.md](docs/production.md): what I would change before going live
 
-`pnpm test` runs the tests. `pnpm run typecheck` and `pnpm run lint` check the code, and `pnpm run format` formats it.
+`pnpm test` runs the tests. `pnpm run typecheck` and `pnpm run lint` check the code, and `pnpm run fmt` formats it.

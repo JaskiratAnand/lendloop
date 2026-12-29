@@ -124,7 +124,8 @@ You set the two Clerk keys. `.env.example` already holds the Clerk page settings
 | `pnpm test` | Access control, booking rules, signatures, retries and idempotency |
 | `pnpm run typecheck` | Checks types |
 | `pnpm run lint` | Checks the code with oxlint |
-| `pnpm run format` | Formats the code with oxfmt. `pnpm run format:check` only reports |
+| `pnpm run fmt` | Formats the code with oxfmt. `pnpm run fmt:check` only reports |
+| `pnpm run build` | Formats and lints the code, then builds the app |
 | `pnpm run reminders:run` | Runs the overdue reminder workflow now |
 | `pnpm run n8n:export` | Saves workflow edits made in the n8n editor |
 

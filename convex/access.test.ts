@@ -1,0 +1,233 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { api, internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import {
+  createBackend,
+  DRILL,
+  expectError,
+  inDays,
+  mockN8n,
+  NOW,
+  requestLoan,
+  signIn,
+  today,
+  type Backend,
+  type SignedInUser,
+} from "./testing.helpers";
+
+let t: Backend;
+let lender: SignedInUser;
+let borrower: SignedInUser;
+let stranger: SignedInUser;
+let toolId: Id<"tools">;
+
+beforeEach(async () => {
+  vi.useFakeTimers({ now: NOW });
+  mockN8n(() => new Response(null, { status: 202 }));
+  t = createBackend();
+  lender = await signIn(t, "Lena");
+  borrower = await signIn(t, "Ben");
+  stranger = await signIn(t, "Sam");
+  toolId = await lender.mutation(api.tools.create, DRILL);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("signed out", () => {
+  test("sees only the name and category of available tools", async () => {
+    expect(await t.query(api.tools.listPublic, { today })).toEqual([
+      { name: "Drill", category: "power_tools" },
+    ]);
+  });
+
+  test("does not see tools that are on loan", async () => {
+    const loanId = await requestLoan(borrower, toolId);
+    await lender.mutation(api.loans.approve, { loanId });
+    expect(await t.query(api.tools.listPublic, { today })).toEqual([]);
+  });
+
+  test("cannot call anything else", async () => {
+    await expectError(t.query(api.tools.list, { today }), "UNAUTHENTICATED");
+    await expectError(t.query(api.loans.listMine, {}), "UNAUTHENTICATED");
+    await expectError(t.mutation(api.tools.create, DRILL), "UNAUTHENTICATED");
+    await expectError(t.mutation(api.users.syncProfile, {}), "UNAUTHENTICATED");
+  });
+});
+
+describe("listings", () => {
+  test("only the owner can edit or delete", async () => {
+    await expectError(
+      stranger.mutation(api.tools.update, { toolId, ...DRILL, name: "Mine" }),
+      "FORBIDDEN",
+    );
+    await expectError(
+      stranger.mutation(api.tools.remove, { toolId }),
+      "FORBIDDEN",
+    );
+    await lender.mutation(api.tools.update, { toolId, ...DRILL, name: "Saw" });
+    const [tool] = await lender.query(api.tools.listMine, { today });
+    expect(tool.name).toBe("Saw");
+  });
+
+  test("never expose the owner's email or full name", async () => {
+    const tools = await borrower.query(api.tools.list, { today });
+    expect(tools[0].ownerName).toBe("Lena E.");
+    expect(JSON.stringify(tools)).not.toContain("example.com");
+  });
+
+  test("cannot be deleted while a loan is active", async () => {
+    const loanId = await requestLoan(borrower, toolId);
+    await lender.mutation(api.loans.approve, { loanId });
+    await expectError(lender.mutation(api.tools.remove, { toolId }), "CONFLICT");
+  });
+
+  test("deleting one declines its pending requests", async () => {
+    await requestLoan(borrower, toolId);
+    await lender.mutation(api.tools.remove, { toolId });
+    const [loan] = await borrower.query(api.loans.listMine, {});
+    expect(loan.status).toBe("declined");
+  });
+});
+
+describe("loans", () => {
+  test("only the lender can approve, decline or mark as returned", async () => {
+    const loanId = await requestLoan(borrower, toolId);
+    for (const action of [
+      api.loans.approve,
+      api.loans.decline,
+      api.loans.markReturned,
+    ]) {
+      await expectError(borrower.mutation(action, { loanId }), "CONFLICT");
+      await expectError(stranger.mutation(action, { loanId }), "NOT_FOUND");
+    }
+    await lender.mutation(api.loans.approve, { loanId });
+    await lender.mutation(api.loans.markReturned, { loanId });
+  });
+
+  test("strangers cannot cancel someone else's request", async () => {
+    const loanId = await requestLoan(borrower, toolId);
+    await expectError(
+      stranger.mutation(api.loans.cancel, { loanId }),
+      "NOT_FOUND",
+    );
+  });
+
+  test("are visible only to the two parties", async () => {
+    await requestLoan(borrower, toolId);
+    expect(await borrower.query(api.loans.listMine, {})).toHaveLength(1);
+    expect(await lender.query(api.loans.listIncoming, {})).toHaveLength(1);
+    expect(await stranger.query(api.loans.listMine, {})).toHaveLength(0);
+    expect(await stranger.query(api.loans.listIncoming, {})).toHaveLength(0);
+  });
+
+  test("share contact details only while approved", async () => {
+    const email = async () =>
+      (await borrower.query(api.loans.listMine, {}))[0].otherParty.email;
+
+    const loanId = await requestLoan(borrower, toolId);
+    expect(await email()).toBeNull();
+    await lender.mutation(api.loans.approve, { loanId });
+    expect(await email()).toBe("lena@example.com");
+    await lender.mutation(api.loans.markReturned, { loanId });
+    expect(await email()).toBeNull();
+  });
+
+  test("cannot be requested for your own tool or for past dates", async () => {
+    await expectError(requestLoan(lender, toolId), "INVALID");
+    await expectError(requestLoan(borrower, toolId, inDays(-1)), "INVALID");
+    await expectError(
+      requestLoan(borrower, toolId, inDays(2), inDays(1)),
+      "INVALID",
+    );
+  });
+
+  test("cannot double-book a tool", async () => {
+    const first = await requestLoan(borrower, toolId, inDays(1), inDays(3));
+    const second = await requestLoan(stranger, toolId, inDays(3), inDays(5));
+    await lender.mutation(api.loans.approve, { loanId: first });
+
+    const [competing] = await stranger.query(api.loans.listMine, {});
+    expect(competing).toMatchObject({ _id: second, status: "declined" });
+    await expectError(
+      requestLoan(stranger, toolId, inDays(2), inDays(2)),
+      "CONFLICT",
+    );
+    await requestLoan(stranger, toolId, inDays(4), inDays(5));
+  });
+
+  test("request-and-cancel loops hit the rate limit", async () => {
+    for (let i = 0; i < 10; i++) {
+      const loanId = await requestLoan(borrower, toolId, inDays(1));
+      await borrower.mutation(api.loans.cancel, { loanId });
+    }
+    await expectError(requestLoan(borrower, toolId, inDays(1)), "CONFLICT");
+  });
+});
+
+describe("roles", () => {
+  test("new users are never admins, and users cannot use admin functions", async () => {
+    expect(await stranger.query(api.users.me, {})).toEqual({ role: "user" });
+    const userId = await t.run(
+      async (ctx) => (await ctx.db.query("users").first())!._id,
+    );
+    await expectError(stranger.query(api.loans.listAll, {}), "FORBIDDEN");
+    await expectError(stranger.query(api.users.listMembers, {}), "FORBIDDEN");
+    await expectError(stranger.query(api.automation.getHealth, {}), "FORBIDDEN");
+    await expectError(
+      stranger.mutation(api.tools.removeAsAdmin, { toolId }),
+      "FORBIDDEN",
+    );
+    await expectError(
+      stranger.mutation(api.users.setTrustedLender, { userId, trusted: true }),
+      "FORBIDDEN",
+    );
+  });
+
+  test("admins can remove any listing, view all loans and mark trusted lenders", async () => {
+    const admin = await signIn(t, "Ada");
+    await t.mutation(internal.users.setRole, {
+      email: "ada@example.com",
+      role: "admin",
+    });
+    await requestLoan(borrower, toolId);
+    expect(await admin.query(api.loans.listAll, {})).toHaveLength(1);
+
+    const members = await admin.query(api.users.listMembers, {});
+    const lena = members.find((member) => member.name === "Lena E.")!;
+    await admin.mutation(api.users.setTrustedLender, {
+      userId: lena._id,
+      trusted: true,
+    });
+    const [tool] = await borrower.query(api.tools.list, { today });
+    expect(tool.ownerIsTrusted).toBe(true);
+
+    await admin.mutation(api.tools.removeAsAdmin, { toolId });
+    expect(await borrower.query(api.tools.list, { today })).toEqual([]);
+  });
+
+  test("being an admin does not allow acting on other people's loans", async () => {
+    const admin = await signIn(t, "Ada");
+    await t.mutation(internal.users.setRole, {
+      email: "ada@example.com",
+      role: "admin",
+    });
+    const loanId = await requestLoan(borrower, toolId);
+    await expectError(
+      admin.mutation(api.loans.approve, { loanId }),
+      "NOT_FOUND",
+    );
+  });
+});
+
+test("profiles need a verified email", async () => {
+  const unverified = t.withIdentity({
+    tokenIdentifier: "clerk|mallory",
+    name: "Mallory",
+    email: "victim@example.com",
+    emailVerified: false,
+  });
+  await expectError(unverified.mutation(api.users.syncProfile, {}), "FORBIDDEN");
+});

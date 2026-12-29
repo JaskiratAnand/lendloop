@@ -1,0 +1,281 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { api, internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import { sign } from "./lib/signature";
+import { CLAIM_LEASE_MS, MAX_ATTEMPTS } from "./notifications";
+import {
+  callFromN8n,
+  createBackend,
+  DRILL,
+  getNotifications,
+  inDays,
+  mockN8n,
+  NOW,
+  requestLoan,
+  signIn,
+  today,
+  type Backend,
+  type SignedInUser,
+} from "./testing.helpers";
+
+let t: Backend;
+let lender: SignedInUser;
+let borrower: SignedInUser;
+let toolId: Id<"tools">;
+
+beforeEach(async () => {
+  vi.useFakeTimers({ now: NOW });
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  t = createBackend();
+  lender = await signIn(t, "Lena");
+  borrower = await signIn(t, "Ben");
+  toolId = await lender.mutation(api.tools.create, DRILL);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const accepted = () => new Response(null, { status: 202 });
+
+/** Lets minutes pass one by one, so each attempt finishes before the next. */
+async function letMinutesPass(minutes: number) {
+  for (let i = 0; i < minutes; i++) {
+    vi.advanceTimersByTime(60 * 1000);
+    await t.finishInProgressScheduledFunctions();
+  }
+}
+
+describe("webhooks to n8n", () => {
+  test("are signed and carry only what the email needs", async () => {
+    const n8n = mockN8n(accepted);
+    await requestLoan(borrower, toolId, today, inDays(2));
+    await letMinutesPass(2);
+
+    const [url, init] = n8n.mock.calls[0];
+    expect(url).toBe(process.env.N8N_WEBHOOK_URL);
+
+    const body = init.body as string;
+    const [notification] = await getNotifications(t);
+    expect(JSON.parse(body)).toEqual({
+      notificationId: notification._id,
+      kind: "request_created",
+      recipient: { email: "lena@example.com", firstName: "Lena" },
+      otherPartyName: "Ben E.",
+      toolName: "Drill",
+      startDate: today,
+      endDate: inDays(2),
+    });
+
+    const headers = init.headers as Record<string, string>;
+    expect(headers["x-lendloop-signature"]).toBe(
+      await sign(
+        process.env.CONVEX_TO_N8N_SECRET!,
+        `${headers["x-lendloop-timestamp"]}.${body}`,
+      ),
+    );
+  });
+
+  test("are retried until n8n confirms, then stop", async () => {
+    let calls = 0;
+    const n8n = mockN8n(async () => {
+      calls++;
+      if (calls < 3) return new Response(null, { status: 503 });
+      const [{ _id }] = await getNotifications(t);
+      await t.mutation(internal.notifications.recordResult, {
+        notificationId: _id,
+        runId: "run-1",
+        status: "sent",
+      });
+      return accepted();
+    });
+    await requestLoan(borrower, toolId);
+    await letMinutesPass(180);
+
+    expect(n8n).toHaveBeenCalledTimes(3);
+    expect(await getNotifications(t)).toMatchObject([{ status: "sent" }]);
+  });
+
+  test("end up visible as failed when n8n accepts but never confirms", async () => {
+    const n8n = mockN8n(accepted);
+    await requestLoan(borrower, toolId);
+    await letMinutesPass(180);
+
+    expect(n8n).toHaveBeenCalledTimes(MAX_ATTEMPTS);
+    expect(await getNotifications(t)).toMatchObject([
+      { status: "failed", lastError: "n8n never confirmed delivery" },
+    ]);
+  });
+});
+
+describe("requests from n8n", () => {
+  const PATH = "/automation/overdue-loans";
+  const nowSeconds = NOW / 1000;
+
+  test("are accepted with a valid signature", async () => {
+    expect((await callFromN8n(t, "GET", PATH)).status).toBe(200);
+  });
+
+  test.each([
+    ["the wrong secret", { secret: "wrong-secret-0123456789-0123456789" }],
+    ["the other direction's secret", { secret: "test-secret-convex-to-n8n-0123456789" }],
+    ["an old timestamp", { timestamp: nowSeconds - 600 }],
+    ["a future timestamp", { timestamp: nowSeconds + 600 }],
+    ["a signature for another path", { signedPath: "/automation/workflow-errors" }],
+  ])("are rejected with %s", async (_, tamper) => {
+    const response = await callFromN8n(t, "GET", PATH, undefined, tamper);
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: "invalid_signature" });
+  });
+
+  test("are rejected without a signature", async () => {
+    expect((await t.fetch(PATH, { method: "GET" })).status).toBe(401);
+  });
+
+  test("get a 400 for a malformed body", async () => {
+    const response = await callFromN8n(
+      t,
+      "POST",
+      "/automation/notifications/result",
+      { status: "maybe" },
+    );
+    expect(response.status).toBe(400);
+  });
+});
+
+describe("overdue reminders", () => {
+  let loanId: Id<"loans">;
+
+  const claim = async (runId: string) =>
+    (
+      await callFromN8n(t, "POST", "/automation/reminders/claim", {
+        loanId,
+        runId,
+      })
+    ).json();
+  const report = async (
+    notificationId: string,
+    runId: string,
+    status: "sent" | "failed",
+  ) =>
+    (
+      await callFromN8n(t, "POST", "/automation/notifications/result", {
+        notificationId,
+        runId,
+        status,
+        error: status === "failed" ? "550 rejected ben@example.com" : undefined,
+      })
+    ).json();
+  const listDue = async () =>
+    (await (await callFromN8n(t, "GET", "/automation/overdue-loans")).json())
+      .loans;
+  const reminders = async () =>
+    (await getNotifications(t)).filter((n) => n.kind === "overdue_reminder");
+
+  beforeEach(async () => {
+    mockN8n(accepted);
+    loanId = await requestLoan(borrower, toolId);
+    await lender.mutation(api.loans.approve, { loanId });
+    vi.setSystemTime(NOW + 3 * 24 * 60 * 60 * 1000);
+  });
+
+  test("list overdue loans with only the fields the email needs", async () => {
+    expect(await listDue()).toEqual([
+      {
+        loanId,
+        recipient: { email: "ben@example.com", firstName: "Ben" },
+        toolName: "Drill",
+        dueDate: today,
+        daysOverdue: 3,
+      },
+    ]);
+  });
+
+  test("go out once per day, however often the workflow runs", async () => {
+    const { notificationId } = await claim("run-1");
+    expect(await claim("run-2")).toEqual({
+      claimed: false,
+      reason: "in_progress",
+    });
+    expect(await report(notificationId, "run-1", "sent")).toEqual({
+      recorded: true,
+    });
+    expect(await report(notificationId, "run-1", "sent")).toEqual({
+      recorded: false,
+    });
+    expect(await claim("run-2")).toEqual({
+      claimed: false,
+      reason: "already_sent",
+    });
+    expect(await listDue()).toEqual([]);
+    expect(await reminders()).toHaveLength(1);
+
+    vi.advanceTimersByTime(24 * 60 * 60 * 1000);
+    expect(await listDue()).toHaveLength(1);
+    expect(await claim("run-3")).toMatchObject({ claimed: true });
+    expect(await reminders()).toHaveLength(2);
+  });
+
+  test("can be claimed again by the same run, or after the lease expires", async () => {
+    const first = await claim("run-1");
+    expect(await claim("run-1")).toEqual(first);
+    vi.advanceTimersByTime(CLAIM_LEASE_MS + 1);
+    expect(await claim("run-2")).toEqual(first);
+  });
+
+  test("a failed send is retried by the next run, without leaking the address", async () => {
+    const { notificationId } = await claim("run-1");
+    await report(notificationId, "run-1", "failed");
+    expect(await reminders()).toMatchObject([
+      { status: "failed", lastError: "550 rejected [email]" },
+    ]);
+    expect(await listDue()).toHaveLength(1);
+    expect(await claim("run-2")).toMatchObject({ claimed: true });
+  });
+
+  test("are not sent once the tool is back", async () => {
+    await lender.mutation(api.loans.markReturned, { loanId });
+    expect(await listDue()).toEqual([]);
+    expect(await claim("run-1")).toEqual({
+      claimed: false,
+      reason: "not_overdue",
+    });
+  });
+
+  test("show up in the loan's activity", async () => {
+    const { notificationId } = await claim("run-1");
+    await report(notificationId, "run-1", "sent");
+    const [loan] = await borrower.query(api.loans.listMine, {});
+    expect(loan.activity[0]).toMatchObject({
+      kind: "overdue_reminder",
+      status: "sent",
+      recipient: "borrower",
+      at: Date.now(),
+    });
+  });
+});
+
+test("workflow errors are stored once and shown to admins", async () => {
+  const error = {
+    reportId: "42-1",
+    executionId: "42",
+    workflowName: "Overdue reminders",
+    nodeName: "Send email",
+    message: "Mailbox ben@example.com unavailable",
+  };
+  for (let i = 0; i < 2; i++) {
+    await callFromN8n(t, "POST", "/automation/workflow-errors", error);
+  }
+
+  const admin = await signIn(t, "Ada");
+  await t.mutation(internal.users.setRole, {
+    email: "ada@example.com",
+    role: "admin",
+  });
+  const health = await admin.query(api.automation.getHealth, {});
+  expect(health.workflowErrors).toMatchObject([
+    { executionId: "42", message: "Mailbox [email] unavailable" },
+  ]);
+});

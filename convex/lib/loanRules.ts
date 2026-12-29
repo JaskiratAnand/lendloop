@@ -10,7 +10,11 @@ export const MAX_LOAN_DAYS = 30;
 export const MAX_DAYS_AHEAD = 180;
 
 export type LoanStatus =
-  "requested" | "approved" | "declined" | "cancelled" | "returned";
+  | "requested"
+  | "approved"
+  | "declined"
+  | "cancelled"
+  | "returned";
 
 export type LoanAction = "approve" | "decline" | "cancel" | "markReturned";
 

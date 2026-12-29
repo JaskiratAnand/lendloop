@@ -31,6 +31,8 @@ export function ConfirmButton({
   return (
     <span className="inline-flex gap-1">
       <Button
+        // The button that had focus is gone, so keyboard users continue here.
+        // oxlint-disable-next-line jsx-a11y/no-autofocus
         autoFocus
         variant="danger"
         disabled={disabled}

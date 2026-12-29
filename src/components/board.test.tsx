@@ -384,6 +384,70 @@ describe("the bench", () => {
   });
 });
 
+describe("closing the bench", () => {
+  const closer = () => bench().queryByRole("button", { name: /^Close/ });
+  const opener = () =>
+    within(screen.getByRole("banner")).queryByRole("button", {
+      name: /^Your bench/,
+    });
+
+  test("leaves a button in the header that brings it back", async () => {
+    incoming = [sampleLoan({ toolName: "Ladder" })];
+    window.history.replaceState(null, "", "/tools?category=camping");
+    const user = renderBoard();
+    expect(opener()).toBeNull();
+
+    await user.click(closer()!);
+    expect(window.location.search).toBe("?category=camping&bench=closed");
+    expect(closer()).toBeNull();
+    expect(opener()?.textContent).toBe("Your bench 1 waiting for you");
+    expect(document.activeElement).toBe(opener());
+
+    await user.click(opener()!);
+    expect(window.location.search).toBe("?category=camping");
+    expect(opener()).toBeNull();
+    expect(document.activeElement).toBe(
+      bench().getByRole("heading", { name: "Your bench" }),
+    );
+  });
+
+  test("also puts a picked tool back", async () => {
+    const user = renderBoard();
+    await user.click(peg("Tent"));
+    await user.click(closer()!);
+    expect(window.location.search).toBe("?bench=closed");
+    expect(document.activeElement).toBe(peg("Tent"));
+  });
+
+  test("lasts, but a picked tool still opens it", async () => {
+    window.history.replaceState(null, "", "/tools?bench=closed");
+    const user = renderBoard();
+    await user.click(peg("Tent"));
+    expect(opener()).toBeNull();
+    expect(bench().getByRole("heading", { name: "Tent" })).toBeTruthy();
+
+    await user.click(peg("Tent"));
+    expect(opener()).toBeTruthy();
+
+    await user.click(peg("Tent"));
+    await user.click(
+      screen.getByRole("button", { name: "Back to your bench" }),
+    );
+    expect(opener()).toBeNull();
+    expect(window.location.search).toBe("");
+  });
+
+  test("leads from another view back to the wall", () => {
+    window.history.replaceState(null, "", "/requests?category=camping");
+    renderBoard();
+    expect(
+      bench()
+        .getByRole("link", { name: "Close your bench" })
+        .getAttribute("href"),
+    ).toBe("/tools?category=camping&bench=closed");
+  });
+});
+
 test("an agent can find and use every control", async () => {
   const agent = createAgent();
   renderBoard();

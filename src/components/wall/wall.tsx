@@ -96,7 +96,7 @@ export function Wall() {
       >
         {!shown?.length && <EmptyPlaces />}
         {shown?.map((tool) => (
-          <ViewTransition key={tool._id}>
+          <ViewTransition key={tool._id} update="peg">
             <Peg
               tool={tool}
               today={today}

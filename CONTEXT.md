@@ -95,7 +95,7 @@ The last one matters because a schedule that does not run raises no error.
 
 ## Interface
 
-**The app looks like a workshop.** The tools hang on a green pegboard. When one is out, only its painted outline is left, as on a real tool wall. What is going on lies on the bench next to it: requests to answer, loans and your own listings. On a phone the bench is a panel at the bottom that opens over the wall.
+**The app looks like a workshop.** The tools hang on a green pegboard. When one is out, only its painted outline is left, as on a real tool wall. What is going on lies on the bench next to it: requests to answer, loans and your own listings. On a large screen the bench can be closed, which gives the wall the whole width. A button in the header brings it back and counts what waits for an answer or a return. On a phone the bench is a panel at the bottom that opens over the wall.
 
 **The state of a tool never depends on color or shape alone.** The words under it say whose it is or when it is back.
 
@@ -103,7 +103,7 @@ The last one matters because a schedule that does not run raises no error.
 
 **Things move to show where they went.** A picked tool flies from the wall to the bench and back. Tools slide together when a filter changes, and rows glide to their new list. These are React view transitions of at most 0.42 seconds. Changes made by neighbors animate the same way. With reduced motion turned on in the system, nothing moves.
 
-- **The URL holds the picked tool, the open view and the filters,** so they survive a reload and can be shared as a link.
+- **The URL holds the picked tool, the open view, the filters and whether the bench is closed,** so they survive a reload and can be shared as a link.
 - **Every action on a loan asks first,** right where the button was, and says what will happen: who sees whose email address, and who will be told no.
 - **Errors stay where they happened,** and nothing that was typed or picked is lost.
 - **Booked days cannot be picked.** The calendar uses the same rules as the server, and the server still decides.

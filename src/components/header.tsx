@@ -9,7 +9,12 @@ import { Logo } from "./logo";
 import { ToolFormDialog } from "./tool-form-dialog";
 import { buttonClass } from "./ui/button";
 
-export function Header() {
+export function Header({
+  children,
+}: {
+  /** Comes before the menu of the signed-in person. */
+  children?: React.ReactNode;
+}) {
   const isAdmin = useQuery(api.users.me)?.role === "admin";
   return (
     <header className="flex h-16 items-center justify-between gap-3 lg:h-20">
@@ -33,6 +38,7 @@ export function Header() {
             </>
           }
         />
+        {children}
         <UserButton>
           {isAdmin && (
             <UserButton.MenuItems>

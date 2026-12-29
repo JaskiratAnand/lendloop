@@ -40,7 +40,7 @@ export function CloseUp({ toolId }: { toolId: string }) {
   const back = (
     <button
       type="button"
-      onClick={() => showOnBench({ tool: null })}
+      onClick={() => showOnBench({ tool: null, bench: null })}
       className={BACK_CLASS}
     >
       <ArrowLeft size={16} aria-hidden />
@@ -101,18 +101,16 @@ function Details({
   return (
     <BenchView
       title={tool.name}
-      back={
-        <>
-          {back}
-          <div className="pegboard mb-5 h-44 rounded-xl p-6">
-            <ToolPicture
-              tool={tool}
-              look={isHere ? "wall" : "shape"}
-              glideName={`tool-${tool._id}`}
-              className="size-full"
-            />
-          </div>
-        </>
+      back={back}
+      picture={
+        <div className="pegboard mb-5 h-44 rounded-xl p-6">
+          <ToolPicture
+            tool={tool}
+            look={isHere ? "wall" : "shape"}
+            glideName={`tool-${tool._id}`}
+            className="size-full"
+          />
+        </div>
       }
     >
       <div className="-mt-4 space-y-3">

@@ -13,21 +13,28 @@ export function useBoardUrl() {
   const pathname = usePathname();
   const params = useSearchParams();
   const toolId = params.get("tool");
+  const isWall = pathname === WALL;
   return {
     toolId,
     /** Changes when the bench shows something else. */
     view: toolId ?? pathname,
-    isWall: pathname === WALL,
-    /** Only matters on small screens, where the bench covers the wall. */
-    isBenchOpen:
-      toolId !== null || pathname !== WALL || params.get("bench") === "open",
+    isWall,
+    bench:
+      toolId !== null || !isWall ? "open" : asBenchState(params.get("bench")),
   };
+}
+
+type BenchChoice = "open" | "closed";
+
+/** "auto" is open on large screens, where the bench fits next to the wall. */
+function asBenchState(choice: string | null): BenchChoice | "auto" {
+  return choice === "open" || choice === "closed" ? choice : "auto";
 }
 
 /** Stays on the page, so it is instant: the data is already here. */
 export function showOnBench(change: {
   tool?: string | null;
-  bench?: "open" | null;
+  bench?: BenchChoice | null;
 }) {
   const url = new URL(window.location.href);
   for (const [name, value] of Object.entries(change)) {
@@ -38,7 +45,7 @@ export function showOnBench(change: {
 }
 
 /** A link to another view of the bench that leaves the wall's filters alone. */
-export function useBoardHref(path: string, bench?: "open"): string {
+export function useBoardHref(path: string, bench?: BenchChoice): string {
   const params = new URLSearchParams(useSearchParams());
   params.delete("tool");
   params.delete("bench");

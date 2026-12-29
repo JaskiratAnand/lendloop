@@ -10,8 +10,8 @@ export function BoardLink({
   ...props
 }: Omit<React.ComponentProps<typeof Link>, "href"> & {
   path: "/tools" | "/listings" | "/requests" | "/incoming";
-  /** Opens the bench on small screens, where it covers the wall. */
-  bench?: "open";
+  /** Left out, the bench is open where it fits next to the wall. */
+  bench?: "open" | "closed";
 }) {
   return <Link href={useBoardHref(path, bench)} scroll={false} {...props} />;
 }

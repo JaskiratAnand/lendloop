@@ -4,28 +4,39 @@ import { useEffect, useRef } from "react";
 import { focusFirst } from "@/lib/focus";
 import { useBoardUrl } from "@/lib/use-board-url";
 import { useLoans, useTools } from "@/lib/use-live";
-import { Bench, BENCH_HANDLE_ID, BENCH_TITLE_ID } from "./bench/bench";
+import {
+  Bench,
+  BENCH_HANDLE_ID,
+  BENCH_OPENER_ID,
+  BENCH_TITLE_ID,
+  BenchOpener,
+} from "./bench/bench";
 import { CloseUp } from "./bench/close-up";
 import { Header } from "./header";
 import { SkipLink } from "./skip-link";
 import { Wall, WALL_LIST_ID } from "./wall/wall";
 
-const BENCH_IDS = [BENCH_TITLE_ID, BENCH_HANDLE_ID];
+/** The opener is only there while the bench is closed. */
+const BENCH_IDS = [BENCH_OPENER_ID, BENCH_TITLE_ID, BENCH_HANDLE_ID];
 
 /** The wall on one side, and on the bench a picked tool or the current page. */
 export function Board({ children }: { children: React.ReactNode }) {
-  const { toolId, isBenchOpen } = useBoardUrl();
+  const { toolId, bench } = useBoardUrl();
   useFocusFollowsView();
   return (
-    <div className="pegboard min-h-dvh lg:flex" {...useFocusStays()}>
+    // Clipped, because a closed bench waits next to the screen.
+    <div
+      className="pegboard min-h-dvh overflow-x-clip lg:flex"
+      {...useFocusStays()}
+    >
       <SkipLink targets={BENCH_IDS}>Skip to your bench</SkipLink>
       <div className="min-w-0 flex-1 px-5 pb-28 sm:px-8 lg:pb-12">
-        <Header />
+        <Header>{bench === "closed" && <BenchOpener />}</Header>
         {/* On small screens the open bench covers the wall, so it must not keep
             the focus. It stays in sight until the bench has slid over it. */}
         <main
           className={
-            isBenchOpen
+            bench === "open"
               ? "max-lg:invisible max-lg:transition-[visibility] max-lg:duration-500"
               : undefined
           }
@@ -59,7 +70,8 @@ function useFocusFollowsView() {
 
 /**
  * Neighbors change the board too. When a tool or request goes away while it has
- * the focus, the focus stays close by and does not fall out of the page.
+ * the focus, the focus stays close by and does not fall out of the page. The
+ * buttons that open and close the bench also go away, by being used.
  */
 function useFocusStays() {
   const last = useRef<{ element: Element; isOnWall: boolean }>(null);

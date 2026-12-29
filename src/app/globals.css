@@ -171,8 +171,11 @@
   animation-timing-function: var(--ease-out);
 }
 
+/* Quicker than the move, or names would be doubled while they glide. */
 ::view-transition-old(root),
-::view-transition-new(root) {
+::view-transition-new(root),
+::view-transition-old(.peg),
+::view-transition-new(.peg) {
   animation-duration: 0.16s;
 }
 
@@ -189,6 +192,18 @@
 
 ::view-transition-new(.bench) {
   animation: none;
+}
+
+/* Next to the wall, the bench takes what lies on it along when it leaves. */
+@media (width >= 64rem) {
+  ::view-transition-old(.bench-leaves) {
+    display: block;
+    animation: none;
+  }
+
+  ::view-transition-new(.bench-leaves) {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

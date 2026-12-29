@@ -26,7 +26,7 @@ function writeEnv(path, comment, values) {
 }
 
 function convex(args, input) {
-  const result = spawnSync("npx", ["convex", ...args], {
+  const result = spawnSync("pnpm", ["exec", "convex", ...args], {
     input,
     encoding: "utf8",
     stdio: [input ? "pipe" : "inherit", "pipe", "pipe"],
@@ -96,6 +96,6 @@ console.log("✔ Convex environment variables");
 if (!publishableKey) {
   console.warn(
     `\n! Clerk is not configured, so nobody can sign in yet.\n` +
-      `  Add the Clerk keys to ${APP_ENV} and run "npm run setup" again.`,
+      `  Add the Clerk keys to ${APP_ENV} and run "pnpm run setup" again.`,
   );
 }

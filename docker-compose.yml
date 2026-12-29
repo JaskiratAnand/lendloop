@@ -1,4 +1,4 @@
-# n8n plus a local test inbox. Run `npm run setup` first: it creates the env files.
+# n8n plus a local test inbox. Run `pnpm run setup` first: it creates the env files.
 #
 #   n8n      http://localhost:5678
 #   Mailpit  http://localhost:8025   (every email the workflows send lands here)
@@ -8,7 +8,7 @@
 services:
   # Loads credentials and workflows from this repository, then exits. The
   # repository is the source of truth: edits made in the n8n editor are replaced
-  # on the next `docker compose up` unless you run `npm run n8n:export` first.
+  # on the next `docker compose up` unless you run `pnpm run n8n:export` first.
   n8n-import:
     image: docker.n8n.io/n8nio/n8n:3.7.6
     entrypoint: ["sh", "/lendloop/import.sh"]

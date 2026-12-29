@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 const REQUIRED_ENV = {
   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "the Clerk dashboard, under API keys",
   CLERK_SECRET_KEY: "the Clerk dashboard, under API keys",
-  NEXT_PUBLIC_CONVEX_URL: "`npm run setup`, which writes it for you",
+  NEXT_PUBLIC_CONVEX_URL: "`pnpm run setup`, which writes it for you",
 };
 
 const missing = Object.entries(REQUIRED_ENV).filter(

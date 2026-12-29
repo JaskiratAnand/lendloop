@@ -95,7 +95,7 @@ export const setTrustedLender = adminMutation({
 
 /**
  * Internal on purpose: there is no in-app path to becoming an admin. Run it as
- * the operator: npx convex run users:setRole '{"email":"…","role":"admin"}'
+ * the operator: pnpm convex run users:setRole '{"email":"…","role":"admin"}'
  */
 export const setRole = internalMutation({
   args: { email: v.string(), role: roleValidator },

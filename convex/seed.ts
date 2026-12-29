@@ -67,8 +67,8 @@ const TOOLS: {
  * Demo neighbors, listings and one overdue loan, so the reminder workflow has
  * something to do. (The app itself refuses to book dates in the past.)
  *
- *   npx convex run seed:demo
- *   npx convex run seed:demo '{"borrowerEmail":"you@example.com"}'
+ *   pnpm convex run seed:demo
+ *   pnpm convex run seed:demo '{"borrowerEmail":"you@example.com"}'
  *
  * Pass the email you signed in with to make the overdue loan yours. Running it
  * again changes nothing. The neighbors cannot sign in: no Clerk token can carry

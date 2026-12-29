@@ -3,7 +3,7 @@
 const required = (name) => {
   const value = process.env[name];
   if (!value) {
-    console.error(`${name} is missing. Run "npm run setup" first.`);
+    console.error(`${name} is missing. Run "pnpm run setup" first.`);
     process.exit(1);
   }
   return value;

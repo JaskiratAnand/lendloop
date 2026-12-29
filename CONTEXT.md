@@ -125,7 +125,7 @@ Error messages from mail servers often quote addresses, so addresses are removed
 
 ## Environment variables
 
-You set the two Clerk keys. `.env.example` already holds the Clerk page settings, and `pnpm run setup` takes care of the rest. You can run it again at any time, because it keeps existing secrets. Stop `pnpm run dev:convex` first.
+You set the two Clerk keys. `.env.example` already holds the Clerk page settings, and `pnpm run setup` takes care of the rest. You can run it again at any time, because it keeps existing secrets. Stop `pnpm run dev` first.
 
 | Variable | Lives in | Purpose |
 | --- | --- | --- |
@@ -145,6 +145,7 @@ You set the two Clerk keys. `.env.example` already holds the Clerk page settings
 
 | Command | Does |
 | --- | --- |
+| `pnpm run dev` | Runs the app and Convex together. If one stops, so does the other. `pnpm run dev:app` and `pnpm run dev:convex` run them apart |
 | `pnpm test` | Backend: access control, booking rules, signatures, retries and idempotency. UI: the wall and its filters, requesting, lending, listing and admin tasks |
 | `pnpm run typecheck` | Checks types |
 | `pnpm run lint` | Checks the code with oxlint |

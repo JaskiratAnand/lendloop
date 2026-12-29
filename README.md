@@ -31,12 +31,11 @@ pnpm run setup               # creates all the other secrets for you
 **3. Start everything.**
 
 ```sh
-pnpm run dev:convex    # terminal 1
-pnpm run dev           # terminal 2
 docker compose up -d   # n8n and a test inbox
+pnpm run dev           # the app and Convex, Ctrl+C stops both
 ```
 
-**4. Make yourself at home.** Open http://localhost:3000 and sign in. Then run these with the email you used:
+**4. Make yourself at home.** Open http://localhost:3000 and sign in. Then run these in a second terminal, with the email you used:
 
 ```sh
 pnpm convex run users:setRole '{"email":"you@example.com","role":"admin"}'

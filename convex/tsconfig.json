@@ -1,0 +1,18 @@
+{
+  // `convex dev` checks the functions with this file, and writes a default one if
+  // it is missing. Tests run in Node.js, so the tsconfig.json above covers them.
+  "compilerOptions": {
+    "strict": true,
+    "skipLibCheck": true,
+    "target": "ESNext",
+    "lib": ["ES2023", "dom"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowJs": true,
+    "isolatedModules": true,
+    "forceConsistentCasingInFileNames": true,
+    "noEmit": true
+  },
+  "include": ["./**/*"],
+  "exclude": ["./_generated", "./**/*.test.ts", "./testing.helpers.ts"]
+}

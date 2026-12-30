@@ -78,7 +78,8 @@ export default defineSchema({
     recipientId: v.id("users"),
     kind: notificationKindValidator,
     dedupeKey: v.string(),
-    // "superseded": never delivered, because the loan has moved on first.
+    // "superseded": never delivered, and settled because the loan has moved on
+    // or a later reminder took over. So "failed" is only what is outstanding.
     status: literals("queued", "sending", "sent", "failed", "superseded"),
     attempts: v.number(),
     // While "sending": which n8n execution holds it, and until when.

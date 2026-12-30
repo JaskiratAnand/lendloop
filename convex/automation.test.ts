@@ -10,6 +10,7 @@ import {
   expectError,
   getNotifications,
   inDays,
+  insertLoan,
   mockN8n,
   NOW,
   requestLoan,
@@ -455,17 +456,62 @@ describe("overdue reminders", () => {
 
     test("cannot hide a request email that needs sending again", async () => {
       await t.run(async (ctx) => {
-        const [request] = await ctx.db.query("notifications").collect();
-        await ctx.db.patch("notifications", request._id, { status: "failed" });
+        const approval = await ctx.db
+          .query("notifications")
+          .withIndex("by_dedupe_key", (q) =>
+            q.eq("dedupeKey", `${loanId}:request_approved`),
+          )
+          .unique();
+        await ctx.db.patch("notifications", approval!._id, {
+          status: "failed",
+        });
       });
       for (let day = 0; day < 25; day++) {
         nextDay();
         await remind("failed");
       }
       expect(await undelivered()).toHaveLength(1);
-      expect(await undelivered("request_created")).toMatchObject([
+      expect(await undelivered("request_approved")).toMatchObject([
         { canRetry: true },
       ]);
+      await remind("sent");
+      expect(await undelivered()).toEqual([]);
+      expect(await undelivered("request_approved")).toHaveLength(1);
+    });
+
+    test("cannot be hidden by newer ones that are settled", async () => {
+      const outstanding = loanId;
+      for (let i = 0; i < 20; i++) {
+        const other = await lender.mutation(api.tools.create, DRILL);
+        loanId = await insertLoan(t, other, {
+          startDate: today,
+          endDate: today,
+          status: "approved",
+        });
+        await remind("failed");
+        await lender.mutation(api.loans.markReturned, { loanId });
+      }
+      expect(await undelivered()).toHaveLength(1);
+      // The loans still show that a reminder did not arrive.
+      const [settled] = (await borrower.query(api.loans.listMine, {})).filter(
+        (loan) => loan._id === loanId,
+      );
+      expect(settled.activity).toContainEqual(
+        expect.objectContaining({
+          kind: "overdue_reminder",
+          status: "superseded",
+        }),
+      );
+
+      loanId = outstanding;
+      await remind("sent");
+      expect(await undelivered()).toEqual([]);
+    });
+
+    test("stay visible while the next one is on its way", async () => {
+      nextDay();
+      await claim("run");
+      expect(await undelivered()).toHaveLength(1);
     });
   });
 

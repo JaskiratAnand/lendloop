@@ -80,7 +80,7 @@ One gap remains. If an email is sent but all three attempts to report it back fa
 
 The last one matters because a schedule that does not run raises no error.
 
-A failed reminder leaves the admin page once the next one goes out or the tool is back. The loan keeps it in its history. Requests to the n8n webhook without a valid signature are refused and raise no alarm, so strangers cannot fill the page or the operator's inbox.
+A failed reminder leaves the admin page once a later one is sent or the loan is over. If the later one fails too, that one takes its place. The loan keeps them all in its history. Requests to the n8n webhook without a valid signature are refused and raise no alarm, so strangers cannot fill the page or the operator's inbox.
 
 ## Security
 

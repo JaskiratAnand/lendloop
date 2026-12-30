@@ -72,6 +72,19 @@ export async function supersedeOutdated(ctx: MutationCtx, loanId: Id<"loans">) {
   }
 }
 
+/** One reminder a day, so the newest result settles the failures before it. */
+async function supersedeOlderReminders(
+  ctx: MutationCtx,
+  reminder: Doc<"notifications">,
+) {
+  const failed = await getByStatus(ctx, reminder.loanId, "failed");
+  for (const { _id, kind } of failed) {
+    if (kind === "overdue_reminder" && _id !== reminder._id) {
+      await ctx.db.patch("notifications", _id, { status: "superseded" });
+    }
+  }
+}
+
 async function getByStatus(
   ctx: QueryCtx,
   loanId: Id<"loans">,
@@ -352,6 +365,9 @@ export const recordResult = internalMutation({
         leaseExpiresAt: undefined,
         lastError: undefined,
       });
+      if (notification.kind === "overdue_reminder") {
+        await supersedeOlderReminders(ctx, notification);
+      }
       return { recorded: true };
     }
 
@@ -365,6 +381,7 @@ export const recordResult = internalMutation({
     // Convex retries request notifications. Reminders are n8n's to retry: the
     // next run picks the loan up again because nothing was sent.
     const isReminder = notification.kind === "overdue_reminder";
+    if (isReminder) await supersedeOlderReminders(ctx, notification);
     const next = isReminder ? "failed" : "queued";
     await ctx.db.patch("notifications", notification._id, {
       status: (await isOutdated(ctx, notification)) ? "superseded" : next,

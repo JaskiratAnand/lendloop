@@ -45,8 +45,9 @@ export function PublicWall({
             </Button>
           )}
           <p id="public-tools" className="max-w-xs text-board-text">
+            {/* Empty can mean that all tools are out, or that there are none. */}
             {isEmpty
-              ? "Every tool is out right now. Sign in to see when they are back."
+              ? "Nothing is free to borrow today. Got a tool to share? Sign in and list it."
               : "All of these are ready to borrow today."}
           </p>
         </div>

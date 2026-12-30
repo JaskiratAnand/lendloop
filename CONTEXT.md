@@ -139,6 +139,7 @@ Error messages from mail servers often quote addresses, so addresses are removed
 | `pnpm run reminders:run` | Runs the overdue reminder workflow now |
 | `pnpm run n8n:export` | Saves workflow edits made in the n8n editor |
 
+- **GitHub runs the checks on every push and pull request,** on Node.js 24. They need no secrets. See `.github/workflows/ci.yml`.
 - **Export workflow edits before the next `docker compose up`.** Starting the stack reloads the workflows from the repository and overwrites what is in n8n.
 - **The n8n editor** is at http://localhost:5678. It asks you to create a local owner account the first time.
 - **An overdue loan comes from the demo data,** because the app refuses to book dates in the past.

@@ -1,5 +1,7 @@
 # LendLoop
 
+[![CI](https://github.com/JaskiratAnand/lendloop/actions/workflows/ci.yml/badge.svg)](https://github.com/JaskiratAnand/lendloop/actions/workflows/ci.yml)
+
 **Borrow what you need. Lend what you don't.**
 
 LendLoop is a tool-lending board for a neighborhood. List the drill you use twice a year, and borrow a tent for the one weekend you need it. Lenders approve or decline each request, people get an email when something changes, and late borrowers get a daily reminder.

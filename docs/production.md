@@ -9,7 +9,7 @@ In the order I would do it.
 - **Secret rotation.** Keep secrets in a secret manager, and accept the current and the previous key during a rotation so it needs no downtime.
 - **Alerts that leave the app.** Admins see a silent reminder workflow only when they look. An external monitor should check the heartbeat and page someone.
 - **Account deletion.** A Clerk webhook for deleted and updated users, so names and emails are removed or corrected without waiting for the next sign-in.
-- **CI.** Tests, lint, type checks and a secret scan on every pull request, and end-to-end tests using Clerk's test tokens.
+- **More checks.** GitHub already runs the tests, lint, type checks and a build. I would add a secret scan and end-to-end tests using Clerk's test tokens, and allow a merge only when all of them pass.
 
 ## Soon after
 

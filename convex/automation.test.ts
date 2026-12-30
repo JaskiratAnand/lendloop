@@ -49,8 +49,51 @@ async function letMinutesPass(minutes: number) {
   }
 }
 
+type Webhook = { kind: string; [field: string]: unknown };
+const webhooks = (n8n: ReturnType<typeof mockN8n>): Webhook[] =>
+  n8n.mock.calls.map(([, init]) => JSON.parse(init.body as string));
+
 describe("webhooks to n8n", () => {
-  test("are signed and carry only what the email needs", async () => {
+  test("carry only the fields that each email uses", async () => {
+    const n8n = mockN8n(accepted);
+    const ask = () => requestLoan(borrower, toolId, today, inDays(2));
+
+    await lender.mutation(api.loans.decline, { loanId: await ask() });
+    await letMinutesPass(2);
+    await borrower.mutation(api.loans.cancel, { loanId: await ask() });
+    await letMinutesPass(2);
+    const loanId = await ask();
+    await letMinutesPass(2);
+    await lender.mutation(api.loans.approve, { loanId });
+    await letMinutesPass(2);
+    await lender.mutation(api.loans.markReturned, { loanId });
+    await letMinutesPass(2);
+
+    const sent = Object.fromEntries(
+      webhooks(n8n).map(({ kind, notificationId, ...fields }) => {
+        expect(notificationId).toEqual(expect.any(String));
+        return [kind, fields];
+      }),
+    );
+    const toLender = {
+      recipient: { email: "lena@example.com", firstName: "Lena" },
+      toolName: "Drill",
+    };
+    const toBorrower = {
+      recipient: { email: "ben@example.com", firstName: "Ben" },
+      toolName: "Drill",
+    };
+    const dates = { startDate: today, endDate: inDays(2) };
+    expect(sent).toEqual({
+      request_created: { ...toLender, otherPartyName: "Ben E.", ...dates },
+      request_approved: { ...toBorrower, otherPartyName: "Lena E.", ...dates },
+      request_declined: { ...toBorrower, ...dates },
+      request_cancelled: { ...toLender, otherPartyName: "Ben E.", ...dates },
+      loan_returned: { ...toBorrower, otherPartyName: "Lena E." },
+    });
+  });
+
+  test("are signed over the body as it is sent", async () => {
     const n8n = mockN8n(accepted);
     await requestLoan(borrower, toolId, today, inDays(2));
     await letMinutesPass(2);
@@ -59,17 +102,6 @@ describe("webhooks to n8n", () => {
     expect(url).toBe(process.env.N8N_WEBHOOK_URL);
 
     const body = init.body as string;
-    const [notification] = await getNotifications(t);
-    expect(JSON.parse(body)).toEqual({
-      notificationId: notification._id,
-      kind: "request_created",
-      recipient: { email: "lena@example.com", firstName: "Lena" },
-      otherPartyName: "Ben E.",
-      toolName: "Drill",
-      startDate: today,
-      endDate: inDays(2),
-    });
-
     const headers = init.headers as Record<string, string>;
     expect(headers["x-lendloop-signature"]).toBe(
       await sign(

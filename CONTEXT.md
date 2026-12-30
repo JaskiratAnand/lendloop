@@ -124,7 +124,7 @@ A failed reminder leaves the admin page once the next one goes out or the tool i
 | Members | Listings, "Priya S.", booked dates | Email addresses, full surnames, who booked |
 | The two parties of an approved loan | Each other's email address, until the tool is returned | |
 | Admins | All loans and members | Email addresses |
-| n8n | Recipient's first name and email, tool name, dates, and for request emails "Ben B." as the other party | User IDs, descriptions, roles |
+| n8n | Recipient's first name and email, and the tool name. Dates and the other party, as "Ben B.", only for the emails that mention them | User IDs, descriptions, roles |
 
 Error messages from mail servers often quote addresses, so addresses are removed before errors are stored. n8n deletes its execution logs after three days.
 

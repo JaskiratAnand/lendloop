@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 
 const FOLDER = new URL("./workflows/", import.meta.url);
 const workflows = readdirSync(FOLDER).map((file) =>
@@ -46,6 +46,38 @@ test("reminders are claimed, sent and reported one loan at a time", () => {
   expect(next("Claimed?", 1)).toBe(loop.name);
   expect(next("Report sent")).toBe(loop.name);
   expect(next(next("Report failure"))).toBe(loop.name);
+});
+
+describe("the email for", () => {
+  const { nodes } = workflows.find((it) => it.id === "lendloopNotifications");
+  const { jsCode } = nodes.find(
+    (node: { name: string }) => node.name === "Write email",
+  ).parameters;
+  const write = (event: object) =>
+    new Function("$", jsCode)(() => ({ item: { json: { event } } })).json;
+
+  // The fields that convex/notifications.ts sends for each kind, and no more.
+  const other = { otherPartyName: "Priya S." };
+  const dates = { startDate: "2026-06-15", endDate: "2026-06-17" };
+  test.each([
+    ["request_created", { ...other, ...dates }],
+    ["request_approved", { ...other, ...dates }],
+    ["request_declined", dates],
+    ["request_cancelled", { ...other, ...dates }],
+    ["loan_returned", other],
+  ])("%s needs no other fields", (kind, fields) => {
+    const { to, subject, text } = write({
+      notificationId: "1",
+      kind,
+      recipient: { email: "ben@example.com", firstName: "Ben" },
+      toolName: "Drill",
+      ...fields,
+    });
+    expect(to).toBe("ben@example.com");
+    expect(subject).toContain("Drill");
+    for (const value of Object.values(fields)) expect(text).toContain(value);
+    expect(subject + text).not.toContain("undefined");
+  });
 });
 
 test("reminders run on a daily schedule", () => {

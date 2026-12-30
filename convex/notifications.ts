@@ -118,7 +118,7 @@ export const attemptDelivery = internalMutation({
   },
 });
 
-/** Exactly the fields the email template uses. No user IDs, no surnames. */
+/** Exactly the fields that the template for this kind of email uses. */
 export const getWebhookPayload = internalQuery({
   args: { notificationId: v.id("notifications") },
   handler: async (ctx, { notificationId }) => {
@@ -134,18 +134,32 @@ export const getWebhookPayload = internalQuery({
       ctx.db.get("users", otherId),
       ctx.db.get("tools", loan.toolId),
     ]);
-    return {
+    const { kind } = notification;
+    const basics = {
       notificationId,
-      kind: notification.kind,
+      kind,
       recipient: {
         email: recipient.email,
         firstName: firstName(recipient.name),
       },
-      otherPartyName: other ? publicName(other.name) : "A neighbor",
       toolName: tool?.name ?? "a tool",
-      startDate: loan.startDate,
-      endDate: loan.endDate,
     };
+    const otherPartyName = other ? publicName(other.name) : "A neighbor";
+    const { startDate, endDate } = loan;
+
+    switch (kind) {
+      case "request_created":
+      case "request_approved":
+      case "request_cancelled":
+        return { ...basics, otherPartyName, startDate, endDate };
+      case "request_declined":
+        return { ...basics, startDate, endDate };
+      case "loan_returned":
+        return { ...basics, otherPartyName };
+      case "overdue_reminder":
+        // n8n fetches these itself. See reminders.ts.
+        return null;
+    }
   },
 });
 

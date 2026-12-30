@@ -21,6 +21,7 @@ import { useToday } from "@/lib/use-now";
 import { ToolFormDialog } from "../tool-form-dialog";
 import { ToolPicture } from "../tool-picture";
 import { TrustedBadge } from "../trusted-badge";
+import { BareButton } from "../ui/button";
 import { ListSkeleton } from "../ui/feedback";
 import { RowFacts } from "../ui/row";
 import { BACK_CLASS, BenchView } from "./bench";
@@ -38,14 +39,13 @@ export function CloseUp({ toolId }: { toolId: string }) {
   const loans = useLoans(party);
 
   const back = (
-    <button
-      type="button"
+    <BareButton
       onClick={() => showOnBench({ tool: null, bench: null })}
       className={BACK_CLASS}
     >
       <ArrowLeft size={16} aria-hidden />
       {isWall ? "Back to your bench" : "Back"}
-    </button>
+    </BareButton>
   );
   if (!tools || !loans) {
     return (

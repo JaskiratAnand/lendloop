@@ -26,6 +26,8 @@ export function buttonClass({
   return `rounded-md font-bold whitespace-nowrap transition-[background-color,border-color,color,scale] duration-150 active:not-data-disabled:scale-[0.98] ${SIZES[size]} ${VARIANTS[variant]}`;
 }
 
+type BaseProps = Omit<React.ComponentProps<typeof BaseButton>, "className">;
+
 /**
  * Return a promise from `onClick` and the button waits for it. For a link, pass
  * `render={<Link href="…" />}`.
@@ -35,7 +37,7 @@ export function Button({
   size,
   isFlush = false,
   ...props
-}: Omit<React.ComponentProps<typeof BaseButton>, "className"> &
+}: BaseProps &
   Look & {
     /** Puts the text, not the button's invisible edge, in line with the rest. */
     isFlush?: boolean;
@@ -44,6 +46,20 @@ export function Button({
     <BaseButton
       focusableWhenDisabled
       className={`${buttonClass({ variant, size })} ${isFlush ? "-ml-4" : ""}`}
+      {...props}
+    />
+  );
+}
+
+/** The same button without a look, for one that is a part of the layout. */
+export function BareButton({
+  className,
+  ...props
+}: BaseProps & { className: string }) {
+  return (
+    <BaseButton
+      focusableWhenDisabled
+      className={`bare ${className}`}
       {...props}
     />
   );

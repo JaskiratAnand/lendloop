@@ -150,6 +150,21 @@
     outline-offset: 2px;
   }
 
+  /* Takes back what ui-sdk gives a button, for one that is a part of the layout. */
+  .bare {
+    display: block;
+    gap: normal;
+    align-items: normal;
+    justify-content: normal;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    white-space: normal;
+  }
+
   /* A tool swings on its peg. Only the picture moves, so the pointer stays on. */
   .swings {
     transform-origin: 50% 0;

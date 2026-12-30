@@ -7,7 +7,7 @@ import { showOnBench, useBoardUrl } from "@/lib/use-board-url";
 import { useLoans } from "@/lib/use-live";
 import { useToday } from "@/lib/use-now";
 import { BoardLink } from "../board-link";
-import { Button } from "../ui/button";
+import { BareButton, Button } from "../ui/button";
 
 export const BENCH_TITLE_ID = "bench-title";
 export const BENCH_HANDLE_ID = "bench-handle";
@@ -60,7 +60,7 @@ function Handle() {
           path="/tools"
           className="flex h-full items-center gap-2"
         >
-          <ChevronDown size={20} aria-hidden /> Back to the wall
+          <ChevronDown aria-hidden className="size-5" /> Back to the wall
         </BoardLink>
         <BoardLink
           path="/tools"
@@ -73,9 +73,8 @@ function Handle() {
     );
   }
   return (
-    <button
+    <BareButton
       id={BENCH_HANDLE_ID}
-      type="button"
       aria-expanded={isOpen}
       aria-controls="bench"
       onClick={() =>
@@ -85,7 +84,7 @@ function Handle() {
     >
       {isOpen ? (
         <>
-          <ChevronDown size={20} aria-hidden /> Back to the wall
+          <ChevronDown aria-hidden className="size-5" /> Back to the wall
         </>
       ) : (
         <>
@@ -93,10 +92,10 @@ function Handle() {
           <span className="ml-auto text-sm font-medium text-muted">
             {waitingCount > 0 && `${waitingCount} waiting for you`}
           </span>
-          <ChevronUp size={20} aria-hidden />
+          <ChevronUp aria-hidden className="size-5" />
         </>
       )}
-    </button>
+    </BareButton>
   );
 }
 
@@ -129,13 +128,12 @@ function Closer() {
     "aria-label": "Close your bench",
     className:
       "-mr-2.5 ml-auto grid size-10 shrink-0 cursor-pointer place-items-center rounded-md text-muted transition-colors duration-150 hover:bg-panel hover:text-ink max-lg:hidden",
-    children: <X size={20} aria-hidden />,
+    children: <X aria-hidden className="size-5" />,
   };
   // As in the handle: another view is a page of its own.
   if (!isWall) return <BoardLink path="/tools" bench="closed" {...look} />;
   return (
-    <button
-      type="button"
+    <BareButton
       onClick={() => showOnBench({ tool: null, bench: "closed" })}
       {...look}
     />

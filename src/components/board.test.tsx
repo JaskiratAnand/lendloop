@@ -163,6 +163,20 @@ describe("a picked tool", () => {
     expect(document.activeElement).toBe(document.body);
   });
 
+  test("works with the keyboard alone", async () => {
+    const user = renderBoard();
+    peg("Tent").focus();
+    await user.keyboard("{Enter}");
+    expect(peg("Tent").getAttribute("aria-pressed")).toBe("true");
+    screen.getByRole("button", { name: "Back to your bench" }).focus();
+    await user.keyboard(" ");
+    expect(document.activeElement).toBe(peg("Tent"));
+
+    screen.getByRole("button", { name: "Close your bench" }).focus();
+    await user.keyboard("{Enter}");
+    expect(window.location.search).toBe("?bench=closed");
+  });
+
   test("that is no longer listed says so", () => {
     window.history.replaceState(null, "", "/tools?tool=gone");
     renderBoard();
@@ -416,6 +430,20 @@ describe("the bench", () => {
     expect(
       bench().getByRole("button", { name: "Your bench 2 waiting for you" }),
     ).toBeTruthy();
+  });
+
+  test("opens and closes from its handle on small screens", async () => {
+    const user = renderBoard();
+    const handle = () =>
+      bench().getByRole("button", { name: /^(Your bench|Back to the wall)$/ });
+    expect(handle().getAttribute("aria-expanded")).toBe("false");
+    handle().focus();
+    await user.keyboard("{Enter}");
+    expect(window.location.search).toBe("?bench=open");
+    expect(handle().textContent).toContain("Back to the wall");
+    expect(handle().getAttribute("aria-expanded")).toBe("true");
+    await user.keyboard("{Enter}");
+    expect(window.location.search).toBe("");
   });
 
   test("leads to every view, also when there is nothing in it yet", () => {

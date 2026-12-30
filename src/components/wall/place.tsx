@@ -1,5 +1,6 @@
 import type { Category } from "@convex/lib/catalog";
 import { spanOf, ToolPicture } from "../tool-picture";
+import { BareButton } from "../ui/button";
 
 type Named = { name: string; category: Category };
 
@@ -17,7 +18,7 @@ export function Place({
   isOut = false,
   children,
   ...button
-}: Omit<React.ComponentProps<"button">, "className" | "type"> & {
+}: Omit<React.ComponentProps<typeof BareButton>, "className" | "children"> & {
   tool: Named;
   note: React.ReactNode;
   isOut?: boolean;
@@ -26,8 +27,7 @@ export function Place({
 }) {
   return (
     <li className={spanOf(tool)}>
-      <button
-        type="button"
+      <BareButton
         className="flex size-full cursor-pointer flex-col gap-2 rounded-lg text-center outline-offset-4"
         {...button}
       >
@@ -43,7 +43,7 @@ export function Place({
             {note}
           </span>
         </span>
-      </button>
+      </BareButton>
     </li>
   );
 }

@@ -1,4 +1,4 @@
-import type { Party } from "@convex/lib/loanRules";
+import { LOAN_STATUSES, type Party } from "@convex/lib/loanRules";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ConvexError } from "convex/values";
@@ -65,6 +65,21 @@ test("what needs doing comes first", () => {
   ]);
   expect(screen.getByText("Overdue by 2 days")).toBeTruthy();
 });
+
+test.each(["lender", "borrower"] as const)(
+  "every loan of a %s is in exactly one group",
+  (party) => {
+    renderLoans(
+      LOAN_STATUSES.map((status) => sampleLoan({ toolName: status, status })),
+      party,
+    );
+    for (const status of LOAN_STATUSES) {
+      expect(
+        screen.getAllByRole("heading", { level: 4, name: new RegExp(status) }),
+      ).toHaveLength(1);
+    }
+  },
+);
 
 const ALL = [WAITING, ON_LOAN, UPCOMING, OVERDUE, RETURNED];
 

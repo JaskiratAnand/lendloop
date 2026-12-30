@@ -1,6 +1,6 @@
 "use client";
 
-import type { Party } from "@convex/lib/loanRules";
+import { isOpen, type Party } from "@convex/lib/loanRules";
 import { type MyLoan, useLoans } from "@/lib/use-live";
 import { ListSkeleton } from "../ui/feedback";
 import { LoanList } from "./loan-row";
@@ -22,7 +22,7 @@ function groupLoans(loans: MyLoan[], party: Party) {
   const past = {
     title: "Past",
     loans: loans
-      .filter((loan) => !["requested", "approved"].includes(loan.status))
+      .filter((loan) => !isOpen(loan))
       .sort((a, b) => b._creationTime - a._creationTime),
   };
   return (

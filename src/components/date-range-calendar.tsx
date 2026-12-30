@@ -1,17 +1,15 @@
 "use client";
 
+import { monthsBetween } from "@convex/lib/dates";
 import {
   Calendar,
   CalendarDay,
   CalendarGrid,
-  CalendarHeading,
-  CalendarNext,
-  CalendarPrevious,
   CalendarWeekday,
   CalendarWeekdays,
   CalendarWeeks,
 } from "@ui-sdk/react/calendar";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { MonthScroller } from "./month-scroller";
 
 export type DateRange = { startDate: string; endDate: string };
 
@@ -34,6 +32,7 @@ export function DateRangeCalendar({
   maxDays: number;
   booked: { from: string; to: string }[];
 }) {
+  const months = monthsBetween(today, lastDay);
   return (
     <Calendar
       mode="range"
@@ -43,36 +42,31 @@ export function DateRangeCalendar({
         onChange(startDate && endDate ? { startDate, endDate } : null);
       }}
       onAnchorChange={onStart}
+      month={months[0]}
+      months={months.length}
       today={today}
       min={today}
       max={lastDay}
       maxDays={maxDays}
       unavailable={booked}
       fixedWeeks
-      className="grid w-full border-0 p-0"
+      showOutsideDays={false}
+      className="block border-0 p-0"
     >
-      <div>
-        <CalendarPrevious className="border-0 bg-transparent hover:bg-panel">
-          <ChevronLeft aria-hidden />
-        </CalendarPrevious>
-        <CalendarHeading className="text-base font-bold" />
-        <CalendarNext className="border-0 bg-transparent hover:bg-panel">
-          <ChevronRight aria-hidden />
-        </CalendarNext>
-      </div>
-      <CalendarGrid>
-        <CalendarWeekdays>
-          {(index) => <CalendarWeekday index={index} className="w-auto" />}
-        </CalendarWeekdays>
-        <CalendarWeeks>
-          {(cell) => (
-            <CalendarDay
-              value={cell.date}
-              className="w-auto data-range-middle:bg-tool-soft data-range-middle:shadow-none"
-            />
-          )}
-        </CalendarWeeks>
-      </CalendarGrid>
+      <MonthScroller months={months}>
+        {months.map((month, index) => (
+          <div key={month}>
+            <CalendarGrid offset={index}>
+              <CalendarWeekdays>
+                {(day) => <CalendarWeekday index={day} className="w-auto" />}
+              </CalendarWeekdays>
+              <CalendarWeeks>
+                {(cell) => <CalendarDay value={cell.date} className="w-auto" />}
+              </CalendarWeeks>
+            </CalendarGrid>
+          </div>
+        ))}
+      </MonthScroller>
     </Calendar>
   );
 }

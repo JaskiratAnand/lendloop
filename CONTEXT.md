@@ -107,6 +107,7 @@ The last one matters because a schedule that does not run raises no error.
 - **Every action on a loan asks first,** right where the button was, and says what will happen: who sees whose email address, and who will be told no.
 - **Errors stay where they happened,** and nothing that was typed or picked is lost.
 - **Booked days cannot be picked.** The calendar uses the same rules as the server, and the server still decides.
+- **The months of the calendar scroll sideways,** by swipe, by button, or along with the keyboard focus. ui-sdk draws the days and picks the range. The scrolling is the browser's own, because ui-sdk's carousel keeps the arrow keys out of months that are out of sight.
 - **The keyboard focus follows the action.** It moves to what opened, and back to where it came from.
 
 **Interactive parts come from [ui-sdk](https://ui-sdk.dev).** It handles keyboard, focus and screen readers for the dialogs, calendar, selects, tabs and messages. The wrappers in `src/components/ui/` give them LendLoop's look. The version is pinned because ui-sdk is still in beta.

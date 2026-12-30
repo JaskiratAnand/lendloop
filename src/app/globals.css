@@ -52,6 +52,19 @@
     }
   }
 
+  /* A month scrolls in from one side and out at the other. */
+  @keyframes pass-by {
+    0%,
+    100% {
+      opacity: 0;
+      scale: 0.92;
+    }
+    50% {
+      opacity: 1;
+      scale: 1;
+    }
+  }
+
   @keyframes leave-once {
     0%,
     100% {
@@ -152,9 +165,150 @@
     filter: drop-shadow(0 14px 10px rgb(0 0 0 / 0.35));
   }
 
+  /* Months side by side. Swipes and buttons stop at each one. */
+  .months {
+    display: flex;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+
+    & > * {
+      flex: 0 0 100%;
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .months {
+      scroll-behavior: smooth;
+    }
+
+    /*
+     * Follows the scroll position. Where that is not supported, nothing fades.
+     * Not on the month itself, or the browser would snap to its scaled size.
+     */
+    @supports (animation-timeline: view()) {
+      .months > * > * {
+        animation: pass-by linear both;
+        animation-timeline: view(inline);
+      }
+    }
+  }
+
   [data-slot="calendar-grid"] {
     width: 100%;
     table-layout: fixed;
+  }
+
+  /*
+   * Behind the number of a day lie two layers. ::before is its piece of the
+   * band that runs from the first to the last day. ::after is a tile: gray under
+   * the pointer, outlined while the last day is being chosen, black once picked.
+   */
+  [data-slot="calendar-day"] {
+    --tile: var(--color-panel);
+    position: relative;
+    isolation: isolate;
+    border-radius: 12px;
+    background: none;
+    box-shadow: none;
+    outline-offset: -1px;
+    transition:
+      color 0.15s,
+      opacity 0.2s;
+
+    &::before,
+    &::after {
+      position: absolute;
+      inset: 3px;
+      z-index: -1;
+      border-radius: 10px;
+      content: "";
+    }
+
+    &::before {
+      /* Overlaps its neighbors, or hairlines would show between them. */
+      inset-inline: -0.5px;
+      border-radius: 0;
+      background: var(--color-tool-soft);
+      opacity: 0;
+      /* Keeps its width until it has faded out. */
+      transition:
+        opacity 0.15s,
+        inset 0s 0.15s;
+    }
+
+    &::after {
+      background: var(--tile);
+      opacity: 0;
+      scale: 0.75;
+      transition:
+        opacity 0.15s,
+        scale 0.25s var(--ease-out),
+        background-color 0.15s,
+        box-shadow 0.15s;
+    }
+
+    &:is([data-range-start], [data-range-middle], [data-range-end])::before {
+      opacity: 1;
+      transition: opacity 0.15s;
+    }
+
+    /* From or up to the middle of the tile. One day alone needs no band. */
+    &[data-range-start]::before {
+      inset-inline-start: 50%;
+    }
+
+    &[data-range-end]::before {
+      inset-inline-end: 50%;
+    }
+
+    &:is([data-range-start], [data-range-end])::after {
+      --tile: var(--color-ink);
+      opacity: 1;
+      scale: 1;
+    }
+
+    /* The band ends round where the week or the month does. */
+    &:is(:first-child, :empty + *)::before {
+      border-start-start-radius: 10px;
+      border-end-start-radius: 10px;
+    }
+
+    &:is(:last-child, :has(+ :empty))::before {
+      border-start-end-radius: 10px;
+      border-end-end-radius: 10px;
+    }
+
+    &[data-range-end]:is(:first-child, :empty + *)::before,
+    &[data-range-start]:is(:last-child, :has(+ :empty))::before {
+      display: none;
+    }
+
+    &[data-preview]:not([data-range-start][data-range-end]):is(
+        :hover,
+        :focus-visible
+      ) {
+      color: var(--color-ink);
+
+      &::after {
+        --tile: #fff;
+        box-shadow: inset 0 0 0 2px var(--color-ink);
+      }
+    }
+
+    &:active:not([data-disabled])::after {
+      scale: 0.9;
+    }
+  }
+
+  @media (hover: hover) {
+    [data-slot="calendar-day"]:hover:not([data-disabled])::after {
+      opacity: 1;
+      scale: 1;
+    }
   }
 }
 

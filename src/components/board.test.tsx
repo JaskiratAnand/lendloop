@@ -1,8 +1,15 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createAgent } from "@ui-sdk/react/agent";
 import { ConvexError } from "convex/values";
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { backend } from "@/test/backend";
 import { type Loan, sampleLoan, sampleTool, type Tool } from "@/test/samples";
 import { Overview } from "./bench/overview";
@@ -329,6 +336,46 @@ describe("asking for a tool", () => {
     expect(day("2026-06-18").hasAttribute("data-unavailable")).toBe(true);
     expect(day("2026-06-19").hasAttribute("data-unavailable")).toBe(false);
     expect(day("2026-06-13").getAttribute("aria-disabled")).toBe("true");
+  });
+
+  test("scrolls through every month that can be booked", async () => {
+    const { user } = await pick("Cordless drill");
+    const grids = screen.getAllByRole("grid", { hidden: true });
+    expect(grids).toHaveLength(7);
+    expect(grids[0]!.getAttribute("aria-label")).toBe("June 2026");
+    expect(grids[6]!.getAttribute("aria-label")).toBe("December 2026");
+
+    // jsdom has no layout, so this stands in for it.
+    const months = document.querySelector<HTMLElement>(".months")!;
+    Object.defineProperty(months, "clientWidth", { value: 350 });
+    const scrollTo = vi.fn<(to: { left: number }) => void>();
+    Object.assign(months, { scrollTo });
+    const arriveAt = (left: number) =>
+      fireEvent.scroll(months, { target: { scrollLeft: left } });
+    const next = screen.getByRole("button", { name: "Next month" });
+    const previous = screen.getByRole("button", { name: "Previous month" });
+    const title = (name: string) => screen.queryByText(name, { selector: "p" });
+
+    expect(previous.getAttribute("aria-disabled")).toBe("true");
+    await user.dblClick(next);
+    expect(scrollTo.mock.calls).toEqual([[{ left: 350 }], [{ left: 700 }]]);
+    arriveAt(700);
+    expect(title("August 2026")).toBeTruthy();
+
+    await user.click(previous);
+    expect(scrollTo).toHaveBeenLastCalledWith({ left: 350 });
+    arriveAt(6 * 350);
+    expect(title("December 2026")).toBeTruthy();
+    expect(next.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  test("lets one arrow key lead into the next month", async () => {
+    const { user } = await pick("Cordless drill");
+    day("2026-06-30").focus();
+    await user.keyboard("{Enter}{ArrowRight}");
+    expect(document.activeElement).toBe(day("2026-07-01"));
+    await user.keyboard("{Enter}");
+    expect(screen.getByText("Jun 30 to Jul 1, 2 days")).toBeTruthy();
   });
 
   test("keeps the picked days and explains when the server refuses", async () => {

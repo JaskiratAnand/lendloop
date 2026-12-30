@@ -43,3 +43,14 @@ export function addDays(date: string, days: number): string {
     .toISOString()
     .slice(0, 10);
 }
+
+/** Every month from the one day to the other, like "2026-06". */
+export function monthsBetween(from: string, to: string): string[] {
+  const months: string[] = [];
+  let month = from.slice(0, 7);
+  while (month <= to.slice(0, 7)) {
+    months.push(month);
+    month = addDays(`${month}-28`, 4).slice(0, 7);
+  }
+  return months;
+}

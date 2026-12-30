@@ -28,6 +28,8 @@ cp .env.example .env.local   # paste your two Clerk keys into this file
 pnpm run setup               # creates all the other secrets for you
 ```
 
+The first time, Convex asks two questions. Press Enter for both, and it runs on your machine without an account. If you are logged in and it offers a cloud deployment, choose a local one, because the cloud cannot reach n8n on your machine.
+
 **3. Start everything.**
 
 ```sh

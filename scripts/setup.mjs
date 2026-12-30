@@ -29,10 +29,11 @@ function convex(args, input) {
   const result = spawnSync("pnpm", ["exec", "convex", ...args], {
     input,
     encoding: "utf8",
-    stdio: [input ? "pipe" : "inherit", "pipe", "pipe"],
+    // Without input, Convex may ask questions. Hidden, they look like a freeze.
+    stdio: input ? "pipe" : "inherit",
   });
   if (result.status !== 0) {
-    console.error(result.stdout + result.stderr);
+    if (input) console.error(result.stdout + result.stderr);
     process.exit(1);
   }
 }

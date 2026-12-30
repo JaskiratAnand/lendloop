@@ -20,6 +20,7 @@ In the order I would do it.
 
 ## When it grows
 
-- **Pagination.** The wall holds 500 tools, people see up to 200 open loans and their newest 50 of each finished kind, and a reminder run handles up to 500. Only the admin list of loans has pages so far. That fits one neighborhood.
+- **Limits.** The wall and the admin lists load in pages. People still see up to 200 open loans and their newest 50 of each finished kind, and a reminder run handles up to 500. That fits one neighborhood.
+- **An index for what is available.** "Available now" reads every listing in the category and leaves out what is on loan. With many thousands of listings, I would store the availability of each tool and update it when loans change and at midnight.
 - **Several neighborhoods.** Membership, per-neighborhood admins and time zones. This touches every query, so I would do it before the second neighborhood joins and not after.
 - **n8n queue mode** with separate workers, once one instance is no longer enough.

@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { createAgent } from "@ui-sdk/react/agent";
 import { beforeEach, expect, test } from "vitest";
 import { backend } from "@/test/backend";
-import { sampleLoan } from "@/test/samples";
+import { sampleLoan, sampleTool } from "@/test/samples";
 import { AdminPanel } from "./admin-panel";
 
 let role: "admin" | "user";
@@ -76,6 +76,38 @@ test("older loans load on request, until every loan is there", async () => {
   await userEvent.setup().click(more);
   expect(screen.getAllByRole("listitem")).toHaveLength(60);
   expect(more.isConnected).toBe(false);
+});
+
+test("older listings and members load on request too", async () => {
+  const user = userEvent.setup();
+  backend.answer("tools:list", () =>
+    Array.from({ length: 51 }, (_, index) =>
+      sampleTool({ name: `Tool ${index}` }),
+    ),
+  );
+  backend.answer("users:listMembers", () =>
+    Array.from({ length: 51 }, (_, index) => ({
+      _id: `user ${index}`,
+      name: `Neighbor ${index}`,
+      role: "user",
+      trustedLender: false,
+      listingCount: 0,
+    })),
+  );
+  window.history.replaceState(null, "", "/admin?section=listings");
+  render(<AdminPanel />);
+  await user.click(screen.getByRole("button", { name: "Show older listings" }));
+  expect(screen.getByRole("button", { name: "Remove Tool 50" })).toBeTruthy();
+
+  await user.click(screen.getByRole("tab", { name: "Members" }));
+  await user.click(screen.getByRole("button", { name: "Show older members" }));
+  await user.click(
+    screen.getByRole("switch", { name: "Trusted Lender Neighbor 50" }),
+  );
+  expect(backend.mutation("users:setTrustedLender")).toHaveBeenCalledWith({
+    userId: "user 50",
+    trusted: true,
+  });
 });
 
 test("everyone else is told that the page is not for them", () => {

@@ -1,10 +1,9 @@
 "use client";
 
-import { api } from "@convex/_generated/api";
 import { CATEGORIES } from "@convex/lib/catalog";
-import { useQuery } from "convex/react";
 import { Plus } from "lucide-react";
-import { useDeferredValue, ViewTransition } from "react";
+import { ViewTransition } from "react";
+import { useMyTools } from "@/lib/use-live";
 import { useToday } from "@/lib/use-now";
 import { AvailabilityLabel } from "../availability-label";
 import { ToolFormDialog } from "../tool-form-dialog";
@@ -29,7 +28,7 @@ const listATool = (
 
 export function MyListings() {
   const today = useToday();
-  const tools = useDeferredValue(useQuery(api.tools.listMine, { today }));
+  const tools = useMyTools();
 
   return (
     <BenchView title="My listings" action={!!tools?.length && listATool}>

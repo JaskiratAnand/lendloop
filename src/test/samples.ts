@@ -2,7 +2,7 @@ import type { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import type { FunctionReturnType } from "convex/server";
 
-export type Tool = FunctionReturnType<typeof api.tools.list>[number];
+export type Tool = NonNullable<FunctionReturnType<typeof api.tools.get>>;
 export type Loan = FunctionReturnType<typeof api.loans.listMine>[number];
 
 /** Tests run on 2026-06-15. */

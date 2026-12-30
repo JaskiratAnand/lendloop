@@ -11,12 +11,7 @@ import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { formatDay } from "@/lib/format";
 import { showOnBench, useBoardUrl } from "@/lib/use-board-url";
-import {
-  type ListedTool,
-  type MyLoan,
-  useLoans,
-  useTools,
-} from "@/lib/use-live";
+import { type ListedTool, type MyLoan, useLoans } from "@/lib/use-live";
 import { useToday } from "@/lib/use-now";
 import { ToolFormDialog } from "../tool-form-dialog";
 import { ToolPicture } from "../tool-picture";
@@ -30,11 +25,14 @@ import { LoanNote } from "./loan-note";
 import { RequestForm } from "./request-form";
 
 /** The tool that was picked from the wall, and everything to do with it. */
-export function CloseUp({ toolId }: { toolId: string }) {
+export function CloseUp({
+  tool,
+}: {
+  /** `null` if there is no such tool, `undefined` while it loads. */
+  tool: ListedTool | null | undefined;
+}) {
   const today = useToday();
   const { isWall } = useBoardUrl();
-  const tools = useTools();
-  const tool = tools?.find((it) => it._id === toolId);
   const party = tool?.isMine ? "lender" : "borrower";
   const loans = useLoans(party);
 
@@ -47,14 +45,14 @@ export function CloseUp({ toolId }: { toolId: string }) {
       {isWall ? "Back to your bench" : "Back"}
     </BareButton>
   );
-  if (!tools || !loans) {
+  if (tool === undefined || !loans) {
     return (
       <BenchView title="A closer look" back={back}>
         <ListSkeleton />
       </BenchView>
     );
   }
-  if (!tool) {
+  if (tool === null) {
     return (
       <BenchView title="This tool is gone" back={back}>
         <p className="text-muted">

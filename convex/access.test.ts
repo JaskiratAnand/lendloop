@@ -1,4 +1,3 @@
-import type { FunctionReturnType } from "convex/server";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -8,8 +7,11 @@ import {
   expectError,
   inDays,
   insertLoan,
+  listPublic,
+  listTools,
   mockN8n,
   NOW,
+  readPages,
   requestLoan,
   signIn,
   signInAsAdmin,
@@ -43,7 +45,7 @@ afterEach(() => {
 
 describe("signed out", () => {
   test("sees only the name and category of available tools", async () => {
-    expect(await t.query(api.tools.listPublic, {})).toEqual([
+    expect(await listPublic(t)).toEqual([
       { name: "Drill", category: "power_tools" },
     ]);
   });
@@ -51,22 +53,25 @@ describe("signed out", () => {
   test("does not see tools that are on loan", async () => {
     const loanId = await requestLoan(borrower, toolId);
     await lender.mutation(api.loans.approve, { loanId });
-    expect(await t.query(api.tools.listPublic, {})).toEqual([]);
+    expect(await listPublic(t)).toEqual([]);
   });
 
   test("cannot pick a date to find out when a tool is booked", async () => {
     const startDate = inDays(5);
     const loanId = await requestLoan(borrower, toolId, startDate, inDays(6));
     await lender.mutation(api.loans.approve, { loanId });
-    expect(await t.query(api.tools.listPublic, {})).toHaveLength(1);
+    expect(await listPublic(t)).toHaveLength(1);
     await expect(
       // @ts-expect-error: the public list takes no arguments.
-      t.query(api.tools.listPublic, { today: startDate }),
+      t.query(api.tools.listPublic, { ...firstPage, today: startDate }),
     ).rejects.toThrow("Unexpected field `today`");
   });
 
   test("cannot call anything else", async () => {
-    await expectError(t.query(api.tools.list, { today }), "UNAUTHENTICATED");
+    await expectError(
+      t.query(api.tools.list, { today, ...firstPage }),
+      "UNAUTHENTICATED",
+    );
     await expectError(t.query(api.loans.listMine, {}), "UNAUTHENTICATED");
     await expectError(t.mutation(api.tools.create, DRILL), "UNAUTHENTICATED");
     await expectError(t.mutation(api.users.syncProfile, {}), "UNAUTHENTICATED");
@@ -84,8 +89,8 @@ test("a tool is out for everyone, however many bookings came first", async () =>
   const loanId = await requestLoan(borrower, toolId);
   await lender.mutation(api.loans.approve, { loanId });
 
-  expect(await t.query(api.tools.listPublic, {})).toEqual([]);
-  const [tool] = await stranger.query(api.tools.list, { today });
+  expect(await listPublic(t)).toEqual([]);
+  const [tool] = await listTools(stranger);
   expect(tool.availability).toEqual({ status: "on_loan", dueBack: today });
   expect(tool.bookedRanges).toHaveLength(101);
   expect(tool.bookedRanges).toContainEqual({
@@ -93,6 +98,91 @@ test("a tool is out for everyone, however many bookings came first", async () =>
     endDate: today,
   });
   await expectError(requestLoan(stranger, toolId), "CONFLICT");
+});
+
+describe("with more listings than fit on a page", () => {
+  let admin: SignedInUser;
+
+  /** The drill is the oldest listing, and every one after it is on loan. */
+  beforeEach(async () => {
+    admin = await signInAsAdmin(t);
+    await t.run(async (ctx) => {
+      const { _id, _creationTime, ...drill } = (await ctx.db.get(
+        "tools",
+        toolId,
+      ))!;
+      const { _id: borrowerId } = (await ctx.db
+        .query("users")
+        .withIndex("by_email", (q) => q.eq("email", "ben@example.com"))
+        .unique())!;
+      for (let i = 0; i < 500; i++) {
+        const newer = await ctx.db.insert("tools", {
+          ...drill,
+          name: `Tent ${i}`,
+          category: "camping",
+        });
+        await ctx.db.insert("loans", {
+          toolId: newer,
+          lenderId: drill.ownerId,
+          borrowerId,
+          startDate: today,
+          endDate: today,
+          status: "approved",
+        });
+      }
+    });
+  });
+
+  test("members get to the oldest one, and an admin can remove it", async () => {
+    const tools = await listTools(borrower);
+    expect(new Set(tools.map((tool) => tool._id)).size).toBe(501);
+    expect(tools.at(-1)!._id).toBe(toolId);
+
+    await admin.mutation(api.tools.removeAsAdmin, { toolId });
+    expect(await listTools(borrower)).toHaveLength(500);
+  });
+
+  test("filters reach past the first page", async () => {
+    const byCategory = await borrower.query(api.tools.list, {
+      today,
+      category: "power_tools",
+      ...firstPage,
+    });
+    expect(byCategory.page.map((tool) => tool._id)).toEqual([toolId]);
+
+    const available = await readPages((paginationOpts) =>
+      borrower.query(api.tools.list, {
+        today,
+        onlyAvailable: true,
+        paginationOpts,
+      }),
+    );
+    expect(available[0]).toEqual([]);
+    expect(available.flat().map((tool) => tool._id)).toEqual([toolId]);
+  });
+
+  test("visitors find what is available behind a page that is all out", async () => {
+    await t.run(async (ctx) => {
+      const drill = (await ctx.db.get("tools", toolId))!;
+      await ctx.db.delete("tools", toolId);
+      const { _id, _creationTime, ...fields } = drill;
+      await ctx.db.insert("tools", { ...fields, name: "Newest" });
+    });
+    const pages = await readPages((paginationOpts) =>
+      t.query(api.tools.listPublic, { paginationOpts }),
+    );
+    expect(pages[0]).toEqual([]);
+    expect(pages.flat()).toEqual([{ name: "Newest", category: "power_tools" }]);
+  });
+
+  test("nobody can ask for more than a page at once", async () => {
+    const { page, isDone } = await borrower.query(api.tools.list, {
+      today,
+      paginationOpts: { numItems: 10_000, cursor: null },
+    });
+    expect(page).toHaveLength(100);
+    expect(isDone).toBe(false);
+  });
 });
 
 describe("listings", () => {
@@ -111,7 +201,7 @@ describe("listings", () => {
   });
 
   test("never expose the owner's email or full name", async () => {
-    const tools = await borrower.query(api.tools.list, { today });
+    const tools = await listTools(borrower);
     expect(tools[0].ownerName).toBe("Lena E.");
     expect(JSON.stringify(tools)).not.toContain("example.com");
   });
@@ -134,6 +224,19 @@ describe("listings", () => {
       lender.mutation(api.tools.remove, { toolId }),
       "CONFLICT",
     );
+  });
+
+  test("open from a link, unless they are gone or never were", async () => {
+    const open = (id: string) =>
+      borrower.query(api.tools.get, { toolId: id, today });
+    expect(await open(toolId)).toMatchObject({
+      name: "Drill",
+      ownerName: "Lena E.",
+      isMine: false,
+    });
+    expect(await open("gone")).toBeNull();
+    await lender.mutation(api.tools.remove, { toolId });
+    expect(await open(toolId)).toBeNull();
   });
 
   test("deleting one declines its pending requests", async () => {
@@ -274,7 +377,10 @@ describe("roles", () => {
       stranger.query(api.loans.listAll, firstPage),
       "FORBIDDEN",
     );
-    await expectError(stranger.query(api.users.listMembers, {}), "FORBIDDEN");
+    await expectError(
+      stranger.query(api.users.listMembers, firstPage),
+      "FORBIDDEN",
+    );
     await expectError(
       stranger.query(api.automation.getHealth, {}),
       "FORBIDDEN",
@@ -295,17 +401,17 @@ describe("roles", () => {
     const loans = await admin.query(api.loans.listAll, firstPage);
     expect(loans.page).toHaveLength(1);
 
-    const members = await admin.query(api.users.listMembers, {});
-    const lena = members.find((member) => member.name === "Lena E.")!;
+    const members = await admin.query(api.users.listMembers, firstPage);
+    const lena = members.page.find((member) => member.name === "Lena E.")!;
     await admin.mutation(api.users.setTrustedLender, {
       userId: lena._id,
       trusted: true,
     });
-    const [tool] = await borrower.query(api.tools.list, { today });
+    const [tool] = await listTools(borrower);
     expect(tool.ownerIsTrusted).toBe(true);
 
     await admin.mutation(api.tools.removeAsAdmin, { toolId });
-    expect(await borrower.query(api.tools.list, { today })).toEqual([]);
+    expect(await listTools(borrower)).toEqual([]);
   });
 
   test("admins get to the oldest loan, however many came after it", async () => {
@@ -319,20 +425,38 @@ describe("roles", () => {
       for (let i = 0; i < 120; i++) await ctx.db.insert("loans", loan);
     });
 
-    const ids: Id<"loans">[] = [];
-    let cursor: string | null = null;
-    let isDone = false;
-    while (!isDone) {
-      const loans: FunctionReturnType<typeof api.loans.listAll> =
-        await admin.query(api.loans.listAll, {
-          paginationOpts: { numItems: 50, cursor },
-        });
-      ids.push(...loans.page.map((loan) => loan._id));
-      cursor = loans.continueCursor;
-      isDone = loans.isDone;
-    }
+    const pages = await readPages((paginationOpts) =>
+      admin.query(api.loans.listAll, { paginationOpts }),
+    );
+    const ids = pages.flat().map((loan) => loan._id);
     expect(new Set(ids).size).toBe(121);
     expect(ids.at(-1)).toBe(oldest);
+  });
+
+  test("admins get to the oldest member, however many joined later", async () => {
+    const admin = await signInAsAdmin(t);
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 200; i++) {
+        await ctx.db.insert("users", {
+          tokenIdentifier: `clerk|${i}`,
+          name: "New Neighbor",
+          email: `${i}@example.com`,
+          role: "user",
+          trustedLender: false,
+        });
+      }
+    });
+    const pages = await readPages((paginationOpts) =>
+      admin.query(api.users.listMembers, { paginationOpts }),
+    );
+    const oldest = pages.flat().at(-1)!;
+    expect(oldest.name).toBe("Lena E.");
+    await admin.mutation(api.users.setTrustedLender, {
+      userId: oldest._id,
+      trusted: true,
+    });
+    const [tool] = await listTools(borrower);
+    expect(tool.ownerIsTrusted).toBe(true);
   });
 
   test("being an admin does not allow acting on other people's loans", async () => {
@@ -370,12 +494,15 @@ describe("a session whose email", () => {
   test.each(CASES)("%s cannot use an old profile", async (_, claims, code) => {
     await signInAsAdmin(t);
     const member = signInWith("Lena", claims);
-    await expectError(member.query(api.tools.list, { today }), code);
+    await expectError(
+      member.query(api.tools.list, { today, ...firstPage }),
+      code,
+    );
     await expectError(member.query(api.loans.listIncoming, {}), code);
     await expectError(member.mutation(api.tools.create, DRILL), code);
 
     const admin = signInWith("Ada", claims);
-    await expectError(admin.query(api.users.listMembers, {}), code);
+    await expectError(admin.query(api.users.listMembers, firstPage), code);
     await expectError(
       admin.mutation(api.tools.removeAsAdmin, { toolId }),
       code,
@@ -385,6 +512,6 @@ describe("a session whose email", () => {
     expect(await signInWith("Ada", {}).query(api.users.me, {})).toEqual({
       role: "admin",
     });
-    expect(await t.query(api.tools.listPublic, {})).toHaveLength(1);
+    expect(await listPublic(t)).toHaveLength(1);
   });
 });

@@ -27,6 +27,7 @@ How LendLoop works inside, and why it was built this way. To run the project, st
 | `src/components/wall/` | The wall: every tool, the filters, and the public page |
 | `src/components/bench/` | The bench: the picked tool, requests, loans and listings |
 | `src/components/admin/`, `ui/` | The admin page, and the shared controls |
+| `src/lib/use-wall.ts` | The tools on the wall, a page at a time, and the one that was picked |
 | `src/lib/use-board-url.ts` | What is open on the board. The URL holds it, so there is no other state to keep in step |
 | `src/test/` | The stand-in for Convex that the UI tests use |
 
@@ -81,7 +82,7 @@ A failed reminder leaves the admin page once the next one goes out or the tool i
 
 ## Security
 
-**Access control lives in Convex.** Every client-callable function is built with one of four wrappers that load the user and check the role before the handler runs. There are two exceptions: the public tool list, and the function that creates the profile after sign-in. Ownership is then checked per document, from the verified token and never from an argument. Hiding a button is only a convenience. The public list takes no input, so a visitor cannot ask it about other dates and find out when a tool is booked.
+**Access control lives in Convex.** Every client-callable function is built with one of four wrappers that load the user and check the role before the handler runs. There are two exceptions: the public tool list, and the function that creates the profile after sign-in. Ownership is then checked per document, from the verified token and never from an argument. Hiding a button is only a convenience. The public list takes no date, so a visitor cannot ask it about other days and find out when a tool is booked.
 
 **Nobody can become an admin through the app.** New users are always `user`. Roles change only through an internal function that needs deployment access. Admins also cannot act on other people's loans, because the brief does not give them that.
 

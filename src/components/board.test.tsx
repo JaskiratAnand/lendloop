@@ -33,7 +33,18 @@ beforeEach(() => {
   mine = [];
   incoming = [];
   backend.answer("users:me", () => ({ role: "user" }));
-  backend.answer("tools:list", () => tools);
+  backend.answer("tools:list", ({ category, onlyAvailable }) =>
+    tools.filter(
+      (tool) =>
+        (!category || tool.category === category) &&
+        (!onlyAvailable || tool.availability.status === "available"),
+    ),
+  );
+  backend.answer(
+    "tools:get",
+    ({ toolId }) => tools.find((tool) => tool._id === toolId) ?? null,
+  );
+  backend.answer("tools:listMine", () => tools.filter((tool) => tool.isMine));
   backend.answer("loans:listMine", () => mine);
   backend.answer("loans:listIncoming", () => incoming);
   window.history.replaceState(null, "", "/tools");
@@ -132,6 +143,23 @@ describe("the wall", () => {
     );
   });
 
+  test("loads more on request, and looks for matches on every page", async () => {
+    tools = Array.from({ length: 70 }, (_, index) =>
+      sampleTool({ name: `Pump ${index}` }),
+    );
+    tools.push(TENT);
+    const user = renderBoard();
+    expect(onWall()).toHaveLength(60);
+    await user.click(screen.getByRole("button", { name: "Show more tools" }));
+    expect(onWall()).toHaveLength(71);
+    expect(
+      screen.queryByRole("button", { name: "Show more tools" }),
+    ).toBeNull();
+
+    await user.click(screen.getByRole("radio", { name: "Camping" }));
+    expect(onWall()).toEqual(["Tent Available from Priya S."]);
+  });
+
   test("ignores a filter that does not exist", () => {
     window.history.replaceState(null, "", "/tools?category=toString");
     renderBoard();
@@ -161,6 +189,17 @@ describe("a picked tool", () => {
     renderBoard();
     expect(bench().getByRole("heading", { name: "Tent" })).toBeTruthy();
     expect(document.activeElement).toBe(document.body);
+  });
+
+  test("opens even if the wall has not loaded that far", () => {
+    tools = Array.from({ length: 60 }, (_, index) =>
+      sampleTool({ name: `Pump ${index}` }),
+    );
+    tools.push(TENT);
+    window.history.replaceState(null, "", `/tools?tool=${TENT._id}`);
+    renderBoard();
+    expect(onWall()).toHaveLength(60);
+    expect(bench().getByRole("heading", { name: "Tent" })).toBeTruthy();
   });
 
   test("works with the keyboard alone", async () => {

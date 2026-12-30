@@ -1,25 +1,37 @@
 "use client";
 
 import { useAuth, useClerk } from "@clerk/nextjs";
-import type { api } from "@convex/_generated/api";
+import { api } from "@convex/_generated/api";
 import { CATEGORIES } from "@convex/lib/catalog";
-import { usePreloadedQuery, type Preloaded } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { usePages } from "@/lib/use-pages";
 import { ToolPicture } from "../tool-picture";
 import { Button } from "../ui/button";
+import { ShowMore } from "../ui/show-more";
 import { EmptyPlaces, FILL, Place, WALL_GRID } from "./place";
+
+type PublicTool = FunctionReturnType<
+  typeof api.tools.listPublic
+>["page"][number];
+
+const PAGE_SIZE = 60;
 
 /** What visitors see: the headline, with the tools hanging around it. */
 export function PublicWall({
-  preloaded,
+  firstTools,
   children,
 }: {
-  preloaded: Preloaded<typeof api.tools.listPublic>;
+  /** Rendered on the server, and shown until the browser has its own answer. */
+  firstTools: PublicTool[];
   /** The headline. */
   children: React.ReactNode;
 }) {
-  const tools = usePreloadedQuery(preloaded);
+  const pages = usePages(api.tools.listPublic, {}, PAGE_SIZE);
+  const isCatchingUp =
+    pages.isLoading && pages.results.length < firstTools.length;
+  const tools = isCatchingUp ? firstTools : pages.results;
   const { isSignedIn } = useAuth();
   const { openSignIn } = useClerk();
   const router = useRouter();
@@ -72,6 +84,13 @@ export function PublicWall({
           </Place>
         ))}
       </ul>
+      {!isEmpty && !isCatchingUp && (
+        <div className="col-span-full">
+          <ShowMore variant="board" pages={pages}>
+            Show more tools
+          </ShowMore>
+        </div>
+      )}
     </div>
   );
 }

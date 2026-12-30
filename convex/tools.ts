@@ -1,8 +1,13 @@
+import {
+  paginationOptsValidator,
+  paginationResultValidator,
+  type PaginationOptions,
+} from "convex/server";
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { getBookings } from "./lib/bookings";
-import { LIMITS } from "./lib/catalog";
+import { LIMITS, type Category } from "./lib/catalog";
 import { getToday } from "./lib/dates";
 import {
   adminMutation,
@@ -10,13 +15,14 @@ import {
   userMutation,
   userQuery,
 } from "./lib/functions";
-import { getAvailability } from "./lib/loanRules";
+import { type Availability, getAvailability } from "./lib/loanRules";
 import { publicName, singleLine } from "./lib/text";
 import { setLoanStatus } from "./loans";
 import { categoryValidator, conditionValidator } from "./schema";
 
 const MAX_LISTINGS_PER_USER = 50;
-const MAX_TOOLS_SHOWN = 500;
+/** Every tool on a page brings its reservations along, and reads are limited. */
+const MAX_PAGE_SIZE = 100;
 
 const toolFields = {
   name: v.string(),
@@ -42,6 +48,43 @@ async function describeTool(ctx: QueryCtx, tool: Doc<"tools">, today: string) {
   };
 }
 
+async function describeToolFor(
+  ctx: QueryCtx,
+  user: Doc<"users">,
+  tool: Doc<"tools">,
+  today: string,
+) {
+  const owner = await ctx.db.get("users", tool.ownerId);
+  return {
+    ...(await describeTool(ctx, tool, today)),
+    isMine: tool.ownerId === user._id,
+    ownerName: owner ? publicName(owner.name) : "Former member",
+    ownerIsTrusted: owner?.trustedLender ?? false,
+  };
+}
+
+/** One page of what hangs on the wall. Reads one category through its index. */
+async function paginateListed(
+  ctx: QueryCtx,
+  paginationOpts: PaginationOptions,
+  order: "asc" | "desc",
+  category?: Category,
+) {
+  const tools = ctx.db.query("tools");
+  const listed = category
+    ? tools.withIndex("by_status_and_category", (q) =>
+        q.eq("status", "listed").eq("category", category),
+      )
+    : tools.withIndex("by_status", (q) => q.eq("status", "listed"));
+  return await listed.order(order).paginate({
+    ...paginationOpts,
+    numItems: Math.min(paginationOpts.numItems, MAX_PAGE_SIZE),
+  });
+}
+
+const isAvailable = (tool: { availability: Availability }) =>
+  tool.availability.status === "available";
+
 /**
  * The only function that works without signing in. The `returns` validator makes
  * Convex reject any extra field, so owner details cannot leak by accident.
@@ -49,44 +92,55 @@ async function describeTool(ctx: QueryCtx, tool: Doc<"tools">, today: string) {
  * It takes no date from the caller: by trying future ones, a visitor could find
  * out when a tool is booked. Reading the clock here makes caching less effective,
  * which is a fair price on this page.
+ *
+ * No index knows what is out today, so that is left out of a page after reading
+ * it. A page can be short or empty while there are more, until `isDone`.
  */
 export const listPublic = query({
-  args: {},
-  returns: v.array(v.object({ name: v.string(), category: categoryValidator })),
-  handler: async (ctx) => {
+  args: { paginationOpts: paginationOptsValidator },
+  returns: paginationResultValidator(
+    v.object({ name: v.string(), category: categoryValidator }),
+  ),
+  handler: async (ctx, { paginationOpts }) => {
     const today = getToday();
-    const tools = await ctx.db
-      .query("tools")
-      .withIndex("by_status", (q) => q.eq("status", "listed"))
-      .take(MAX_TOOLS_SHOWN);
+    const tools = await paginateListed(ctx, paginationOpts, "asc");
     const described = await Promise.all(
-      tools.map((tool) => describeTool(ctx, tool, today)),
+      tools.page.map((tool) => describeTool(ctx, tool, today)),
     );
-    return described
-      .filter((tool) => tool.availability.status === "available")
-      .map(({ name, category }) => ({ name, category }));
+    return {
+      ...tools,
+      page: described
+        .filter(isAvailable)
+        .map(({ name, category }) => ({ name, category })),
+    };
   },
 });
 
+/** Newest first. With `onlyAvailable`, pages can be short, as in `listPublic`. */
 export const list = userQuery({
-  args: { today: v.string() },
-  handler: async (ctx, { today }) => {
-    const tools = await ctx.db
-      .query("tools")
-      .withIndex("by_status", (q) => q.eq("status", "listed"))
-      .order("desc")
-      .take(MAX_TOOLS_SHOWN);
-    return await Promise.all(
-      tools.map(async (tool) => {
-        const owner = await ctx.db.get("users", tool.ownerId);
-        return {
-          ...(await describeTool(ctx, tool, today)),
-          isMine: tool.ownerId === ctx.user._id,
-          ownerName: owner ? publicName(owner.name) : "Former member",
-          ownerIsTrusted: owner?.trustedLender ?? false,
-        };
-      }),
+  args: {
+    today: v.string(),
+    category: v.optional(categoryValidator),
+    onlyAvailable: v.optional(v.boolean()),
+    paginationOpts: paginationOptsValidator,
+  },
+  handler: async (ctx, { today, category, onlyAvailable, paginationOpts }) => {
+    const tools = await paginateListed(ctx, paginationOpts, "desc", category);
+    const page = await Promise.all(
+      tools.page.map((tool) => describeToolFor(ctx, ctx.user, tool, today)),
     );
+    return { ...tools, page: onlyAvailable ? page.filter(isAvailable) : page };
+  },
+});
+
+/** One listing, wherever it is in the list. The ID can come from any link. */
+export const get = userQuery({
+  args: { toolId: v.string(), today: v.string() },
+  handler: async (ctx, { toolId, today }) => {
+    const id = ctx.db.normalizeId("tools", toolId);
+    const tool = id && (await ctx.db.get("tools", id));
+    if (!tool || tool.status === "removed") return null;
+    return await describeToolFor(ctx, ctx.user, tool, today);
   },
 });
 

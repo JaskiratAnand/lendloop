@@ -4,7 +4,7 @@ import { convexTest } from "convex-test";
 import { expect, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { addDays, toIsoDate } from "./lib/dates";
+import { addDays, getToday, toIsoDate } from "./lib/dates";
 import { sign } from "./lib/signature";
 import schema from "./schema";
 
@@ -55,6 +55,45 @@ export async function requestLoan(
     endDate,
   });
 }
+
+type Page<Item> = {
+  page: Item[];
+  isDone: boolean;
+  continueCursor: string;
+};
+type PaginationOpts = { numItems: number; cursor: string | null };
+
+/** Every page, one after the other. */
+export async function readPages<Item>(
+  read: (paginationOpts: PaginationOpts) => Promise<Page<Item>>,
+  numItems = 50,
+): Promise<Item[][]> {
+  const pages: Item[][] = [];
+  let cursor: string | null = null;
+  let isDone = false;
+  while (!isDone) {
+    const result: Page<Item> = await read({ numItems, cursor });
+    pages.push(result.page);
+    cursor = result.continueCursor;
+    isDone = result.isDone;
+  }
+  return pages;
+}
+
+export const listPublic = async (t: Backend) =>
+  (
+    await readPages((paginationOpts) =>
+      t.query(api.tools.listPublic, { paginationOpts }),
+    )
+  ).flat();
+
+/** The wall as a member sees it, on the day that it is. */
+export const listTools = async (user: SignedInUser) =>
+  (
+    await readPages((paginationOpts) =>
+      user.query(api.tools.list, { today: getToday(), paginationOpts }),
+    )
+  ).flat();
 
 /** Skips the app's rules, for what takes days or a crowd to build up. */
 export async function insertLoan(

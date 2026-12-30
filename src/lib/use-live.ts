@@ -7,14 +7,15 @@ import type { FunctionReturnType } from "convex/server";
 import { useDeferredValue } from "react";
 import { useToday } from "./use-now";
 
-export type ListedTool = FunctionReturnType<typeof api.tools.list>[number];
+export type ListedTool = NonNullable<FunctionReturnType<typeof api.tools.get>>;
 export type MyLoan = FunctionReturnType<typeof api.loans.listMine>[number];
 
 // Convex pushes changes outside of React's transitions, and only transitions
 // animate. Deferred, every change glides into place, also a neighbor's.
 
-export function useTools(): ListedTool[] | undefined {
-  return useDeferredValue(useQuery(api.tools.list, { today: useToday() }));
+/** What the signed-in person has listed. */
+export function useMyTools() {
+  return useDeferredValue(useQuery(api.tools.listMine, { today: useToday() }));
 }
 
 /** The loans where the signed-in person is on this side of the deal. */

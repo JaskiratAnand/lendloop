@@ -3,7 +3,8 @@
 import { useEffect, useRef } from "react";
 import { focusFirst } from "@/lib/focus";
 import { useBoardUrl } from "@/lib/use-board-url";
-import { useLoans, useTools } from "@/lib/use-live";
+import { useLoans } from "@/lib/use-live";
+import { usePickedTool, useWall } from "@/lib/use-wall";
 import {
   Bench,
   BENCH_HANDLE_ID,
@@ -22,6 +23,8 @@ const BENCH_IDS = [BENCH_OPENER_ID, BENCH_TITLE_ID, BENCH_HANDLE_ID];
 /** The wall on one side, and on the bench a picked tool or the current page. */
 export function Board({ children }: { children: React.ReactNode }) {
   const { toolId, bench } = useBoardUrl();
+  const wall = useWall();
+  const picked = usePickedTool(toolId, wall.tools);
   useFocusFollowsView();
   return (
     // Clipped, because a closed bench waits next to the screen.
@@ -41,10 +44,10 @@ export function Board({ children }: { children: React.ReactNode }) {
               : undefined
           }
         >
-          <Wall />
+          <Wall {...wall} />
         </main>
       </div>
-      <Bench>{toolId ? <CloseUp toolId={toolId} /> : children}</Bench>
+      <Bench>{toolId ? <CloseUp tool={picked} /> : children}</Bench>
     </div>
   );
 }
@@ -75,8 +78,7 @@ function useFocusFollowsView() {
  */
 function useFocusStays() {
   const last = useRef<{ element: Element; isOnWall: boolean }>(null);
-  // Subscribes to everything that can take something away.
-  useTools();
+  // With the tools in `Board`, this is everything that can take something away.
   useLoans("lender");
   useLoans("borrower");
 

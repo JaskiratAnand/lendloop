@@ -3,17 +3,21 @@
 import { api } from "@convex/_generated/api";
 import { Field, FieldLabel } from "@ui-sdk/react/field";
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
+import { usePages } from "@/lib/use-pages";
 import { useSubmit } from "@/lib/use-submit";
 import { Badge } from "../ui/badge";
 import { ErrorMessage, ListSkeleton } from "../ui/feedback";
+import { ShowMore } from "../ui/show-more";
+
+const PAGE_SIZE = 50;
 
 export function Members() {
-  const members = useQuery(api.users.listMembers);
+  const pages = usePages(api.users.listMembers, {}, PAGE_SIZE);
   const setTrustedLender = useMutation(api.users.setTrustedLender);
   const { submit, error } = useSubmit();
 
-  if (members === undefined) return <ListSkeleton />;
+  if (pages.isLoadingFirst) return <ListSkeleton />;
   return (
     <>
       <p className="mb-6 max-w-prose text-pretty text-muted">
@@ -22,7 +26,7 @@ export function Members() {
       </p>
       <ErrorMessage message={error} />
       <ul className="divide-y divide-line border-y border-line">
-        {members.map((member) => (
+        {pages.results.map((member) => (
           <li
             key={member._id}
             className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-4"
@@ -55,6 +59,7 @@ export function Members() {
           </li>
         ))}
       </ul>
+      <ShowMore pages={pages}>Show older members</ShowMore>
     </>
   );
 }

@@ -3,7 +3,7 @@
 import { daysBetween } from "@convex/lib/dates";
 import { isOpen, isOverdue } from "@convex/lib/loanRules";
 import { formatDays, formatFirstName } from "@/lib/format";
-import { type MyLoan, useLoans, useTools } from "@/lib/use-live";
+import { type MyLoan, useLoans, useMyTools } from "@/lib/use-live";
 import { useToday } from "@/lib/use-now";
 import { BoardLink } from "../board-link";
 import { ToolPicture } from "../tool-picture";
@@ -17,7 +17,7 @@ export function Overview() {
   const today = useToday();
   const incoming = useLoans("lender")?.filter(isOpen);
   const mine = useLoans("borrower")?.filter(isOpen);
-  const tools = useTools();
+  const tools = useMyTools();
   if (!incoming || !mine || !tools) {
     return (
       <BenchView title="Your bench" back={null}>
@@ -30,7 +30,7 @@ export function Overview() {
   const lent = incoming.filter((loan) => loan.status === "approved");
   const late = mine.filter((loan) => isOverdue(loan, today));
   const others = mine.filter((loan) => !isOverdue(loan, today));
-  const listedCount = tools.filter((tool) => tool.isMine).length;
+  const listedCount = tools.length;
 
   return (
     <BenchView title="Your bench" back={null}>

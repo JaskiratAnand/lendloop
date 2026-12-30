@@ -50,6 +50,7 @@ export default defineSchema({
     removedBy: v.optional(v.id("users")),
   })
     .index("by_status", ["status"])
+    .index("by_status_and_category", ["status", "category"])
     .index("by_owner_and_status", ["ownerId", "status"]),
 
   // A borrow request and the loan it turns into are one document.

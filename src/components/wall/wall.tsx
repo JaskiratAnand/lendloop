@@ -1,40 +1,32 @@
 "use client";
 
-import { CATEGORIES } from "@convex/lib/catalog";
 import { Field, FieldLabel } from "@ui-sdk/react/field";
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
 import { ViewTransition } from "react";
 import { useBoardUrl } from "@/lib/use-board-url";
-import { useLoans, useTools } from "@/lib/use-live";
+import { useLoans } from "@/lib/use-live";
 import { useToday } from "@/lib/use-now";
-import { useUrlChoice } from "@/lib/use-url-choice";
+import {
+  AVAILABILITY_FILTERS,
+  CATEGORY_FILTERS,
+  useWallFilters,
+  type WallTools,
+} from "@/lib/use-wall";
 import { Button } from "../ui/button";
 import { ChoiceBar } from "../ui/choice-bar";
+import { ShowMore } from "../ui/show-more";
 import { Peg } from "./peg";
 import { EmptyPlaces, WALL_GRID } from "./place";
 
 export const WALL_LIST_ID = "wall-tools";
 
-const FILTERS = { all: "Everything", ...CATEGORIES };
-const AVAILABILITY = { any: "Any", now: "Available now" };
-
-/** Every tool in the neighborhood, and where it is. */
-export function Wall() {
+/** The tools in the neighborhood, and where they are. */
+export function Wall({ tools, isFiltered, ...pages }: WallTools) {
   const today = useToday();
   const { toolId } = useBoardUrl();
-  const tools = useTools();
   const myLoans = useLoans("borrower");
-  const [category, setCategory] = useUrlChoice("category", FILTERS, "all");
-  const [available, setAvailable] = useUrlChoice(
-    "available",
-    AVAILABILITY,
-    "any",
-  );
-  const shown = tools?.filter(
-    (tool) =>
-      (category === "all" || tool.category === category) &&
-      (available === "any" || tool.availability.status === "available"),
-  );
+  const { category, setCategory, available, setAvailable } = useWallFilters();
+  const isEmpty = !tools?.length;
 
   return (
     <section aria-labelledby="wall-title">
@@ -44,7 +36,7 @@ export function Wall() {
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 lg:mt-4">
         <ChoiceBar
           label="Filter by category"
-          options={FILTERS}
+          options={CATEGORY_FILTERS}
           value={category}
           onChange={setCategory}
         />
@@ -57,14 +49,14 @@ export function Wall() {
             <SwitchThumb className="bg-white data-checked:bg-ink" />
           </Switch>
           <FieldLabel className="cursor-pointer text-[0.9375rem] font-bold text-white">
-            {AVAILABILITY.now}
+            {AVAILABILITY_FILTERS.now}
           </FieldLabel>
         </Field>
       </div>
 
-      {shown?.length === 0 && (
+      {isEmpty && !pages.isLoading && (
         <div className="mt-8 animate-settle">
-          {tools?.length === 0 ? (
+          {!isFiltered ? (
             <p className="text-lg font-bold">
               Nothing hangs here yet. Got a tool to share? Yours would be the
               first.
@@ -91,11 +83,11 @@ export function Wall() {
         id={WALL_LIST_ID}
         tabIndex={-1}
         aria-label="Tools"
-        aria-busy={!shown}
+        aria-busy={isEmpty && pages.isLoading}
         className={`mt-6 outline-none lg:mt-8 ${WALL_GRID}`}
       >
-        {!shown?.length && <EmptyPlaces />}
-        {shown?.map((tool) => (
+        {isEmpty && <EmptyPlaces />}
+        {tools?.map((tool) => (
           <ViewTransition key={tool._id} update="peg">
             <Peg
               tool={tool}
@@ -106,6 +98,11 @@ export function Wall() {
           </ViewTransition>
         ))}
       </ul>
+      {!isEmpty && (
+        <ShowMore variant="board" pages={pages}>
+          Show more tools
+        </ShowMore>
+      )}
     </section>
   );
 }

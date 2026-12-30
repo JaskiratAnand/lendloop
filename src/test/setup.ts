@@ -30,12 +30,17 @@ document.head.append(
 
 vi.mock("convex/react", async () => {
   const { getFunctionName } = await import("convex/server");
-  const { useState, useSyncExternalStore } = await import("react");
+  const { useMemo, useState, useSyncExternalStore } = await import("react");
   const { backend } = await import("./backend");
   return {
-    useQuery: (query: Parameters<typeof getFunctionName>[0], args = {}) =>
+    useQuery: (
+      query: Parameters<typeof getFunctionName>[0],
+      args: Record<string, unknown> | "skip" = {},
+    ) =>
       useSyncExternalStore(backend.subscribe, () =>
-        backend.read(getFunctionName(query), args),
+        args === "skip"
+          ? undefined
+          : backend.read(getFunctionName(query), args),
       ),
     /** Tests answer with the whole list, and this hands it out in pages. */
     usePaginatedQuery: (
@@ -47,8 +52,9 @@ vi.mock("convex/react", async () => {
       const all = useSyncExternalStore(backend.subscribe, () =>
         backend.read(getFunctionName(query), args),
       ) as unknown[] | undefined;
+      const results = useMemo(() => all?.slice(0, count) ?? [], [all, count]);
       return {
-        results: all?.slice(0, count) ?? [],
+        results,
         status: !all
           ? "LoadingFirstPage"
           : all.length > count

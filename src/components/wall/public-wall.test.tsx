@@ -1,8 +1,7 @@
-import type { Preloaded } from "convex/react";
-import type { api } from "@convex/_generated/api";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
+import { backend } from "@/test/backend";
 import { PublicWall } from "./public-wall";
 
 const openSignIn = vi.hoisted(() => vi.fn<() => void>());
@@ -10,25 +9,25 @@ vi.mock("@clerk/nextjs", () => ({
   useAuth: () => ({ isSignedIn: false }),
   useClerk: () => ({ openSignIn }),
 }));
-vi.mock("convex/react", () => ({
-  usePreloadedQuery: (tools: unknown) => tools,
-}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn<() => void>() }),
 }));
 
-function show(tools: { name: string; category: string }[]) {
+type Tools = React.ComponentProps<typeof PublicWall>["firstTools"];
+const TENT: Tools[number] = { name: "Tent", category: "camping" };
+
+/** `live` is what the browser loads. Without it, that is still on its way. */
+function show(firstTools: Tools, live?: Tools) {
+  backend.answer("tools:listPublic", () => live);
   render(
-    <PublicWall
-      preloaded={tools as unknown as Preloaded<typeof api.tools.listPublic>}
-    >
+    <PublicWall firstTools={firstTools}>
       <h1>Headline</h1>
     </PublicWall>,
   );
 }
 
 test("visitors see the tools and are asked to sign in", async () => {
-  show([{ name: "Tent", category: "camping" }]);
+  show([TENT]);
   expect(screen.getByRole("button", { name: "Tent Camping" })).toBeTruthy();
 
   await userEvent.click(
@@ -38,7 +37,21 @@ test("visitors see the tools and are asked to sign in", async () => {
 });
 
 test("an empty wall does not claim that there are tools", () => {
-  show([]);
+  show([], []);
   expect(screen.getByText(/^Nothing is free to borrow today\./)).toBeTruthy();
   expect(screen.queryByText(/ready to borrow/)).toBeNull();
+});
+
+test("visitors get to every tool", async () => {
+  show(
+    [TENT],
+    Array.from({ length: 70 }, () => TENT),
+  );
+  const tents = () => screen.getAllByRole("button", { name: "Tent Camping" });
+  expect(tents()).toHaveLength(60);
+  await userEvent.click(
+    screen.getByRole("button", { name: "Show more tools" }),
+  );
+  expect(tents()).toHaveLength(70);
+  expect(screen.queryByRole("button", { name: "Show more tools" })).toBeNull();
 });

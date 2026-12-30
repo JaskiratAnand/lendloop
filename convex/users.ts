@@ -1,3 +1,4 @@
+import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { internalMutation, mutation } from "./_generated/server";
 import {
@@ -47,13 +48,19 @@ export const me = userQuery({
   handler: async (ctx) => ({ role: ctx.user.role }),
 });
 
-/** Admins tell members apart by name and listings. Emails are not included. */
+/**
+ * Newest first, a page at a time. Admins tell members apart by name and
+ * listings. Emails are not included.
+ */
 export const listMembers = adminQuery({
-  args: {},
-  handler: async (ctx) => {
-    const users = await ctx.db.query("users").order("desc").take(200);
-    return await Promise.all(
-      users.map(async (user) => {
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { paginationOpts }) => {
+    const users = await ctx.db
+      .query("users")
+      .order("desc")
+      .paginate(paginationOpts);
+    const page = await Promise.all(
+      users.page.map(async (user) => {
         const listings = await ctx.db
           .query("tools")
           .withIndex("by_owner_and_status", (q) =>
@@ -69,6 +76,7 @@ export const listMembers = adminQuery({
         };
       }),
     );
+    return { ...users, page };
   },
 });
 

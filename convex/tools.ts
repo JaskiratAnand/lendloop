@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { LIMITS } from "./lib/catalog";
+import { getToday } from "./lib/dates";
 import {
   adminMutation,
   appError,
@@ -51,11 +52,16 @@ async function describeTool(ctx: QueryCtx, tool: Doc<"tools">, today: string) {
 /**
  * The only function that works without signing in. The `returns` validator makes
  * Convex reject any extra field, so owner details cannot leak by accident.
+ *
+ * It takes no date from the caller: by trying future ones, a visitor could find
+ * out when a tool is booked. Reading the clock here makes caching less effective,
+ * which is a fair price on this page.
  */
 export const listPublic = query({
-  args: { today: v.string() },
+  args: {},
   returns: v.array(v.object({ name: v.string(), category: categoryValidator })),
-  handler: async (ctx, { today }) => {
+  handler: async (ctx) => {
+    const today = getToday();
     const tools = await ctx.db
       .query("tools")
       .withIndex("by_status", (q) => q.eq("status", "listed"))

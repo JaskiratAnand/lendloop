@@ -1,5 +1,4 @@
 import { api } from "@convex/_generated/api";
-import { getToday } from "@convex/lib/dates";
 import { preloadQuery } from "convex/nextjs";
 import { connection } from "next/server";
 import { Logo } from "@/components/logo";
@@ -7,7 +6,7 @@ import { PublicWall } from "@/components/wall/public-wall";
 
 export default async function PublicPage() {
   await connection(); // "Available today" depends on when the page is requested.
-  const tools = await preloadQuery(api.tools.listPublic, { today: getToday() });
+  const tools = await preloadQuery(api.tools.listPublic);
 
   return (
     <div className="pegboard min-h-dvh px-5 pb-16 sm:px-8">

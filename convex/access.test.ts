@@ -41,7 +41,7 @@ afterEach(() => {
 
 describe("signed out", () => {
   test("sees only the name and category of available tools", async () => {
-    expect(await t.query(api.tools.listPublic, { today })).toEqual([
+    expect(await t.query(api.tools.listPublic, {})).toEqual([
       { name: "Drill", category: "power_tools" },
     ]);
   });
@@ -49,7 +49,18 @@ describe("signed out", () => {
   test("does not see tools that are on loan", async () => {
     const loanId = await requestLoan(borrower, toolId);
     await lender.mutation(api.loans.approve, { loanId });
-    expect(await t.query(api.tools.listPublic, { today })).toEqual([]);
+    expect(await t.query(api.tools.listPublic, {})).toEqual([]);
+  });
+
+  test("cannot pick a date to find out when a tool is booked", async () => {
+    const startDate = inDays(5);
+    const loanId = await requestLoan(borrower, toolId, startDate, inDays(6));
+    await lender.mutation(api.loans.approve, { loanId });
+    expect(await t.query(api.tools.listPublic, {})).toHaveLength(1);
+    await expect(
+      // @ts-expect-error: the public list takes no arguments.
+      t.query(api.tools.listPublic, { today: startDate }),
+    ).rejects.toThrow("Unexpected field `today`");
   });
 
   test("cannot call anything else", async () => {

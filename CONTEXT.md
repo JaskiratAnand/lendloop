@@ -80,7 +80,7 @@ A failed reminder leaves the admin page once the next one goes out or the tool i
 
 ## Security
 
-**Access control lives in Convex.** Every client-callable function is built with one of four wrappers that load the user and check the role before the handler runs. The only exception is the public tool list. Ownership is then checked per document, from the verified token and never from an argument. Hiding a button is only a convenience.
+**Access control lives in Convex.** Every client-callable function is built with one of four wrappers that load the user and check the role before the handler runs. The only exception is the public tool list. Ownership is then checked per document, from the verified token and never from an argument. Hiding a button is only a convenience. The public list takes no input, so a visitor cannot ask it about other dates and find out when a tool is booked.
 
 **Nobody can become an admin through the app.** New users are always `user`. Roles change only through an internal function that needs deployment access. Admins also cannot act on other people's loans, because the brief does not give them that.
 

@@ -1,10 +1,11 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
-import { addDays, daysBetween } from "@convex/lib/dates";
+import { daysBetween } from "@convex/lib/dates";
 import {
   findDateProblem,
-  MAX_DAYS_AHEAD,
+  getLastEndDate,
+  getLastStartDate,
   MAX_LOAN_DAYS,
   occupiedUntil,
 } from "@convex/lib/loanRules";
@@ -36,6 +37,8 @@ export function RequestForm({
   const { submit, isPending, error, setError } = useSubmit();
   const [dates, setDates] = useState<DateRange | null>(null);
   const [firstDay, setFirstDay] = useState<string | null>(null);
+
+  const lastStartDay = getLastStartDate(today);
 
   async function send() {
     if (firstDay) {
@@ -80,12 +83,17 @@ export function RequestForm({
           setDates(range);
           setError(null);
         }}
-        onStart={(day) => {
-          setFirstDay(day);
-          setError(null);
+        onStart={(day, details) => {
+          const problem =
+            day && findDateProblem({ startDate: day, endDate: day }, today);
+          setError(problem || null);
+          if (problem) details.cancel();
+          else setFirstDay(day);
         }}
         today={today}
-        lastDay={addDays(today, MAX_DAYS_AHEAD)}
+        firstDay={firstDay}
+        lastStartDay={lastStartDay}
+        lastEndDay={getLastEndDate(lastStartDay)}
         maxDays={MAX_LOAN_DAYS}
         booked={tool.bookedRanges.map((range) => ({
           from: range.startDate,

@@ -36,7 +36,7 @@ These are decisions the brief left open.
 - **Only the lender marks a loan as returned.** Otherwise a borrower could silence their own reminders.
 - **Approving a request declines overlapping ones,** and those borrowers are told right away.
 - **An overdue tool stays unavailable** until it is returned, whatever its end date says.
-- **Loans last up to 30 days** and can be booked up to 180 days ahead.
+- **Loans last up to 30 days** and can start up to 180 days ahead.
 - **Contact details unlock on approval,** because people have to arrange the hand-over somehow.
 - **Deleting a listing hides it,** so past loans keep their history. Owners cannot delete a tool with an active or upcoming loan. Admins can remove any listing, and a running loan stays open until the tool is back.
 - **One neighborhood, one time zone.** It is UTC by default. Change `NEIGHBORHOOD_TIME_ZONE` in `convex/lib/dates.ts` and `GENERIC_TIMEZONE` in `docker-compose.yml` together.

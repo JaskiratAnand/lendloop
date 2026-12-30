@@ -4,7 +4,7 @@
  * Convex mutations use them to enforce, and the UI uses the same functions to
  * decide which buttons to show. The UI is a convenience; the mutation decides.
  */
-import { daysBetween, isIsoDate } from "./dates";
+import { addDays, isIsoDate } from "./dates";
 
 export const MAX_LOAN_DAYS = 30;
 export const MAX_DAYS_AHEAD = 180;
@@ -59,6 +59,16 @@ export function isOverdue(loan: LoanState, today: string): boolean {
   return loan.status === "approved" && loan.endDate < today;
 }
 
+/** The last day a loan can start on. It may end after that. */
+export function getLastStartDate(today: string): string {
+  return addDays(today, MAX_DAYS_AHEAD);
+}
+
+/** The last day of a loan of full length that starts on this day. */
+export function getLastEndDate(startDate: string): string {
+  return addDays(startDate, MAX_LOAN_DAYS - 1);
+}
+
 /** Returns a user-facing problem, or null when the dates are bookable. */
 export function findDateProblem(
   { startDate, endDate }: DateRange,
@@ -69,11 +79,11 @@ export function findDateProblem(
   }
   if (startDate < today) return "The start date is in the past.";
   if (endDate < startDate) return "The end date is before the start date.";
-  if (daysBetween(startDate, endDate) + 1 > MAX_LOAN_DAYS) {
+  if (endDate > getLastEndDate(startDate)) {
     return `Loans can last up to ${MAX_LOAN_DAYS} days.`;
   }
-  if (daysBetween(today, startDate) > MAX_DAYS_AHEAD) {
-    return `You can book up to ${MAX_DAYS_AHEAD} days ahead.`;
+  if (startDate > getLastStartDate(today)) {
+    return `Loans can start up to ${MAX_DAYS_AHEAD} days ahead.`;
   }
   return null;
 }

@@ -178,8 +178,14 @@ describe("loans", () => {
       requestLoan(borrower, toolId, today, inDays(30)),
       "INVALID",
     );
-    await expectError(requestLoan(borrower, toolId, inDays(181)), "INVALID");
     await requestLoan(borrower, toolId, today, inDays(29));
+
+    await expectError(requestLoan(stranger, toolId, inDays(181)), "INVALID");
+    await expectError(
+      requestLoan(stranger, toolId, inDays(180), inDays(210)),
+      "INVALID",
+    );
+    await requestLoan(stranger, toolId, inDays(180), inDays(209));
   });
 
   test("cannot be cancelled once they have started", async () => {

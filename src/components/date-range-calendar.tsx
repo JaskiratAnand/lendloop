@@ -19,20 +19,30 @@ export function DateRangeCalendar({
   onChange,
   onStart,
   today,
-  lastDay,
+  firstDay,
+  lastStartDay,
+  lastEndDay,
   maxDays,
   booked,
 }: {
   value: DateRange | null;
   onChange: (range: DateRange | null) => void;
   /** The first day, while the last one is still being picked. */
-  onStart: (firstDay: string | null) => void;
+  firstDay: string | null;
+  /** Canceling keeps the days as they were. */
+  onStart: (firstDay: string | null, details: { cancel: () => void }) => void;
   today: string;
-  lastDay: string;
+  /** While the first day is being picked. */
+  lastStartDay: string;
+  /** While the last day is. Later, so that a loan can go past the limit above. */
+  lastEndDay: string;
   maxDays: number;
   booked: { from: string; to: string }[];
 }) {
-  const months = monthsBetween(today, lastDay);
+  const months = monthsBetween(today, lastEndDay);
+  // Days after `max` look unavailable and lose focus, so picked days stay inside.
+  const lastPickedDay =
+    value && value.endDate > lastStartDay ? value.endDate : lastStartDay;
   return (
     <Calendar
       mode="range"
@@ -46,7 +56,7 @@ export function DateRangeCalendar({
       months={months.length}
       today={today}
       min={today}
-      max={lastDay}
+      max={firstDay ? lastEndDay : lastPickedDay}
       maxDays={maxDays}
       unavailable={booked}
       fixedWeeks

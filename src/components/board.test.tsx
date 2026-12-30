@@ -355,9 +355,9 @@ describe("asking for a tool", () => {
   test("scrolls through every month that can be booked", async () => {
     const { user } = await pick("Cordless drill");
     const grids = screen.getAllByRole("grid", { hidden: true });
-    expect(grids).toHaveLength(7);
+    expect(grids).toHaveLength(8);
     expect(grids[0]!.getAttribute("aria-label")).toBe("June 2026");
-    expect(grids[6]!.getAttribute("aria-label")).toBe("December 2026");
+    expect(grids[7]!.getAttribute("aria-label")).toBe("January 2027");
 
     // jsdom has no layout, so this stands in for it.
     const months = document.querySelector<HTMLElement>(".months")!;
@@ -378,9 +378,41 @@ describe("asking for a tool", () => {
 
     await user.click(previous);
     expect(scrollTo).toHaveBeenLastCalledWith({ left: 350 });
-    arriveAt(6 * 350);
-    expect(title("December 2026")).toBeTruthy();
+    arriveAt(7 * 350);
+    expect(title("January 2027")).toBeTruthy();
     expect(next.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  test("lets a loan that starts on the last possible day run its full length", async () => {
+    const { user, form } = await pick("Cordless drill");
+    const isOff = (date: string) =>
+      day(date).getAttribute("aria-disabled") === "true";
+    // 180 days ahead, and 29 more after that.
+    expect([isOff("2026-12-12"), isOff("2026-12-13")]).toEqual([false, true]);
+    await user.click(day("2026-12-13"));
+    expect(form.queryByText(/^From/)).toBeNull();
+
+    await user.click(day("2026-12-12"));
+    expect([isOff("2027-01-10"), isOff("2027-01-11")]).toEqual([false, true]);
+    await user.click(day("2027-01-10"));
+    expect(form.getByText("Dec 12 to Jan 10, 30 days")).toBeTruthy();
+    expect(day("2027-01-10").hasAttribute("data-range-end")).toBe(true);
+    // The picked days don't look unavailable, and the keyboard stays with them.
+    expect([isOff("2027-01-10"), isOff("2027-01-11")]).toEqual([false, true]);
+    expect(document.activeElement).toBe(day("2027-01-10"));
+
+    await user.click(day("2027-01-05"));
+    expect(form.getByRole("alert").textContent).toBe(
+      "Loans can start up to 180 days ahead.",
+    );
+    expect(form.getByText("Dec 12 to Jan 10, 30 days")).toBeTruthy();
+
+    await user.click(form.getByRole("button", { name: "Ask Priya for it" }));
+    expect(backend.mutation("loans:request")).toHaveBeenCalledExactlyOnceWith({
+      toolId: DRILL._id,
+      startDate: "2026-12-12",
+      endDate: "2027-01-10",
+    });
   });
 
   test("lets one arrow key lead into the next month", async () => {

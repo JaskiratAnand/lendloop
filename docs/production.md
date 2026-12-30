@@ -20,6 +20,6 @@ In the order I would do it.
 
 ## When it grows
 
-- **Pagination.** The wall holds 500 tools, people see up to 200 open loans and their newest 50 of each finished kind, admins see the newest 100 loans, and a reminder run handles up to 500. That fits one neighborhood.
+- **Pagination.** The wall holds 500 tools, people see up to 200 open loans and their newest 50 of each finished kind, and a reminder run handles up to 500. Only the admin list of loans has pages so far. That fits one neighborhood.
 - **Several neighborhoods.** Membership, per-neighborhood admins and time zones. This touches every query, so I would do it before the second neighborhood joins and not after.
 - **n8n queue mode** with separate workers, once one instance is no longer enough.

@@ -30,13 +30,33 @@ document.head.append(
 
 vi.mock("convex/react", async () => {
   const { getFunctionName } = await import("convex/server");
-  const { useSyncExternalStore } = await import("react");
+  const { useState, useSyncExternalStore } = await import("react");
   const { backend } = await import("./backend");
   return {
     useQuery: (query: Parameters<typeof getFunctionName>[0], args = {}) =>
       useSyncExternalStore(backend.subscribe, () =>
         backend.read(getFunctionName(query), args),
       ),
+    /** Tests answer with the whole list, and this hands it out in pages. */
+    usePaginatedQuery: (
+      query: Parameters<typeof getFunctionName>[0],
+      args: Record<string, unknown>,
+      { initialNumItems }: { initialNumItems: number },
+    ) => {
+      const [count, setCount] = useState(initialNumItems);
+      const all = useSyncExternalStore(backend.subscribe, () =>
+        backend.read(getFunctionName(query), args),
+      ) as unknown[] | undefined;
+      return {
+        results: all?.slice(0, count) ?? [],
+        status: !all
+          ? "LoadingFirstPage"
+          : all.length > count
+            ? "CanLoadMore"
+            : "Exhausted",
+        loadMore: (more: number) => setCount(count + more),
+      };
+    },
     useMutation: (mutation: Parameters<typeof getFunctionName>[0]) =>
       backend.mutation(getFunctionName(mutation)),
   };

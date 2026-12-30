@@ -1,3 +1,4 @@
+import type { FunctionReturnType } from "convex/server";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -14,6 +15,8 @@ import {
   type Backend,
   type SignedInUser,
 } from "./testing.helpers";
+
+const firstPage = { paginationOpts: { numItems: 50, cursor: null } };
 
 let t: Backend;
 let lender: SignedInUser;
@@ -226,7 +229,10 @@ describe("roles", () => {
     const userId = await t.run(
       async (ctx) => (await ctx.db.query("users").first())!._id,
     );
-    await expectError(stranger.query(api.loans.listAll, {}), "FORBIDDEN");
+    await expectError(
+      stranger.query(api.loans.listAll, firstPage),
+      "FORBIDDEN",
+    );
     await expectError(stranger.query(api.users.listMembers, {}), "FORBIDDEN");
     await expectError(
       stranger.query(api.automation.getHealth, {}),
@@ -249,7 +255,8 @@ describe("roles", () => {
       role: "admin",
     });
     await requestLoan(borrower, toolId);
-    expect(await admin.query(api.loans.listAll, {})).toHaveLength(1);
+    const loans = await admin.query(api.loans.listAll, firstPage);
+    expect(loans.page).toHaveLength(1);
 
     const members = await admin.query(api.users.listMembers, {});
     const lena = members.find((member) => member.name === "Lena E.")!;
@@ -262,6 +269,37 @@ describe("roles", () => {
 
     await admin.mutation(api.tools.removeAsAdmin, { toolId });
     expect(await borrower.query(api.tools.list, { today })).toEqual([]);
+  });
+
+  test("admins get to the oldest loan, however many came after it", async () => {
+    const admin = await signIn(t, "Ada");
+    await t.mutation(internal.users.setRole, {
+      email: "ada@example.com",
+      role: "admin",
+    });
+    const oldest = await requestLoan(borrower, toolId);
+    await t.run(async (ctx) => {
+      const { _id, _creationTime, ...loan } = (await ctx.db.get(
+        "loans",
+        oldest,
+      ))!;
+      for (let i = 0; i < 120; i++) await ctx.db.insert("loans", loan);
+    });
+
+    const ids: Id<"loans">[] = [];
+    let cursor: string | null = null;
+    let isDone = false;
+    while (!isDone) {
+      const loans: FunctionReturnType<typeof api.loans.listAll> =
+        await admin.query(api.loans.listAll, {
+          paginationOpts: { numItems: 50, cursor },
+        });
+      ids.push(...loans.page.map((loan) => loan._id));
+      cursor = loans.continueCursor;
+      isDone = loans.isDone;
+    }
+    expect(new Set(ids).size).toBe(121);
+    expect(ids.at(-1)).toBe(oldest);
   });
 
   test("being an admin does not allow acting on other people's loans", async () => {

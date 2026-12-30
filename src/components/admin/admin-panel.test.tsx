@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { createAgent } from "@ui-sdk/react/agent";
 import { beforeEach, expect, test } from "vitest";
 import { backend } from "@/test/backend";
+import { sampleLoan } from "@/test/samples";
 import { AdminPanel } from "./admin-panel";
 
 let role: "admin" | "user";
@@ -58,6 +59,23 @@ test("trust is a switch per member, by keyboard too", async () => {
       { userId: name, trusted: !isTrusted },
     );
   }
+});
+
+test("older loans load on request, until every loan is there", async () => {
+  const loans = Array.from({ length: 60 }, (_, index) => ({
+    ...sampleLoan({ _id: `loan ${index}` as Id<"loans"> }),
+    lenderName: "Priya S.",
+    borrowerName: "Ben O.",
+  }));
+  backend.answer("loans:listAll", () => loans);
+  window.history.replaceState(null, "", "/admin?section=loans");
+  render(<AdminPanel />);
+  expect(screen.getAllByRole("listitem")).toHaveLength(50);
+
+  const more = screen.getByRole("button", { name: "Show older loans" });
+  await userEvent.setup().click(more);
+  expect(screen.getAllByRole("listitem")).toHaveLength(60);
+  expect(more.isConnected).toBe(false);
 });
 
 test("everyone else is told that the page is not for them", () => {

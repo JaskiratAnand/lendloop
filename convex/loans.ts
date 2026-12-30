@@ -1,4 +1,5 @@
 import { DAY, RateLimiter } from "@convex-dev/rate-limiter";
+import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { components } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -23,7 +24,6 @@ const rateLimiter = new RateLimiter(components.rateLimiter, {
   borrowRequests: { kind: "token bucket", rate: 10, period: DAY },
 });
 
-const MAX_LOANS_SHOWN = 100;
 const MAX_OPEN_LOANS = 200;
 const MAX_PAST_LOANS = 50;
 
@@ -294,15 +294,16 @@ export const listIncoming = userQuery({
   handler: async (ctx) => await listLoansOf(ctx, ctx.user, "lender"),
 });
 
+/** Newest first, a page at a time, so an admin can get to every loan. */
 export const listAll = adminQuery({
-  args: {},
-  handler: async (ctx) => {
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { paginationOpts }) => {
     const loans = await ctx.db
       .query("loans")
       .order("desc")
-      .take(MAX_LOANS_SHOWN);
-    return await Promise.all(
-      loans.map(async (loan) => {
+      .paginate(paginationOpts);
+    const page = await Promise.all(
+      loans.page.map(async (loan) => {
         const [lender, borrower] = await Promise.all([
           ctx.db.get("users", loan.lenderId),
           ctx.db.get("users", loan.borrowerId),
@@ -314,5 +315,6 @@ export const listAll = adminQuery({
         };
       }),
     );
+    return { ...loans, page };
   },
 });

@@ -20,13 +20,15 @@ export const syncProfile = mutation({
   args: {},
   handler: async (ctx) => {
     const identity = await requireIdentity(ctx);
-    if (!identity.email) {
+    // Without the claim nobody knows whether the address is verified, so a
+    // forgotten Clerk setting must not let people in.
+    if (!identity.email || identity.emailVerified === undefined) {
       throw appError(
         "INVALID",
-        "Your sign-in token has no email. Add the session claims from the README in Clerk.",
+        "Your sign-in token has no verified email. Add the session claims from the README in Clerk.",
       );
     }
-    if (identity.emailVerified === false) {
+    if (!identity.emailVerified) {
       throw appError("FORBIDDEN", "Verify your email address to continue.");
     }
 

@@ -91,7 +91,7 @@ The last one matters because a schedule that does not run raises no error.
 
 **Secrets stay out of the repository.** The exported workflows only reference credentials by ID. The export script refuses to write a file that contains a secret. The n8n server never sees the signing secrets as environment variables: a one-shot container stores them as encrypted credentials and exits.
 
-**Abuse is limited.** Each borrow request emails someone, so requests are rate limited per person, including request-and-cancel loops. Profiles need a verified email address, so nobody can point reminders at someone else's inbox.
+**Abuse is limited.** Each borrow request emails someone, so requests are rate limited per person, including request-and-cancel loops. Profiles need a verified email address, so nobody can point reminders at someone else's inbox. A token that does not say whether the address is verified is refused too.
 
 ## Interface
 

@@ -316,15 +316,16 @@ describe("roles", () => {
   });
 });
 
-test("profiles need a verified email", async () => {
-  const unverified = t.withIdentity({
+test.each([
+  ["is not verified", { emailVerified: false }, "FORBIDDEN"],
+  ["may not be verified, because the token does not say", {}, "INVALID"],
+])("nobody gets a profile if their email %s", async (_, claims, code) => {
+  const mallory = t.withIdentity({
     tokenIdentifier: "clerk|mallory",
     name: "Mallory",
     email: "victim@example.com",
-    emailVerified: false,
+    ...claims,
   });
-  await expectError(
-    unverified.mutation(api.users.syncProfile, {}),
-    "FORBIDDEN",
-  );
+  await expectError(mallory.mutation(api.users.syncProfile, {}), code);
+  await expectError(mallory.query(api.users.me, {}), "PROFILE_MISSING");
 });

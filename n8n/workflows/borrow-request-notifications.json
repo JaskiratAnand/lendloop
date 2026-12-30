@@ -10,12 +10,12 @@
       "typeVersion": 1,
       "position": [
         -40,
-        -280
+        -320
       ],
       "parameters": {
-        "content": "## 1. Receive and verify\nConvex calls this webhook when a request is created or changes status. The signature covers the **raw** body, so it is checked before anything is parsed: `HMAC-SHA256(secret, timestamp.rawBody)`.\n\nA valid event gets 202 straight away. Convex does not treat that as delivered: it keeps retrying until step 2 reports `sent`.",
+        "content": "## 1. Receive and verify\nConvex calls this webhook when a request is created or changes status. The signature covers the **raw** body, so it is checked before anything is parsed: `HMAC-SHA256(secret, timestamp.rawBody)`.\n\nA request without a readable body cannot be signed either, so it gets the same 401 and does not raise an alarm.\n\nA valid event gets 202 straight away. Convex does not treat that as delivered: it keeps retrying until step 2 reports `sent`.",
         "width": 1060,
-        "height": 220
+        "height": 260
       }
     },
     {
@@ -65,7 +65,8 @@
         "operation": "text",
         "destinationKey": "rawBody",
         "options": {}
-      }
+      },
+      "onError": "continueErrorOutput"
     },
     {
       "id": "hmac",
@@ -464,6 +465,13 @@
         [
           {
             "node": "Compute signature",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 401",
             "type": "main",
             "index": 0
           }

@@ -76,6 +76,8 @@ One gap remains. If an email is sent but all three attempts to report it back fa
 
 The last one matters because a schedule that does not run raises no error.
 
+Requests to the n8n webhook without a valid signature are refused and raise no alarm, so strangers cannot fill the admin page or the operator's inbox.
+
 ## Security
 
 **Access control lives in Convex.** Every client-callable function is built with one of four wrappers that load the user and check the role before the handler runs. The only exception is the public tool list. Ownership is then checked per document, from the verified token and never from an argument. Hiding a button is only a convenience.

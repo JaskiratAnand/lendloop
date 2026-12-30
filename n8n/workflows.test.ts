@@ -15,6 +15,19 @@ test.each(["lendloopNotifications", "lendloopReminders"])(
   },
 );
 
+// Anyone can post to the webhook. If that failed the run, each request would
+// email the operator.
+test("a request without a readable body is refused, not reported", () => {
+  const { nodes, connections } = workflows.find(
+    (it) => it.id === "lendloopNotifications",
+  );
+  const read = nodes.find(
+    (node: { name: string }) => node.name === "Read raw body",
+  );
+  expect(read.onError).toBe("continueErrorOutput");
+  expect(connections[read.name].main[1][0].node).toBe("Respond 401");
+});
+
 // n8n retries a step for all of its items. With more than one loan per step, one
 // bad address would send everyone else the same reminder again.
 test("reminders are claimed, sent and reported one loan at a time", () => {

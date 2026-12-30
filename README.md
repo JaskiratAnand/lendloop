@@ -8,6 +8,21 @@ LendLoop is a tool-lending board for a neighborhood. List the drill you use twic
 
 Built with Next.js, Clerk, Convex, n8n, ui-sdk and TypeScript.
 
+![The board. Tools hang on a green wall, and a dark outline marks each one that is out. The panel next to it shows an overdue loan and a request to answer.](docs/images/board.png)
+
+<p>
+  <img src="docs/images/borrow.png" width="49%" alt="Borrowing a drill: its details, a calendar with three days picked, and a button to ask the lender for it.">
+  <img src="docs/images/loans.png" width="49%" alt="The admin page with all loans. Each one shows its status and the last email that was sent about it.">
+</p>
+
+- [Local setup](#local-setup)
+- [Test it yourself](#test-it-yourself)
+- [Architecture](#architecture)
+- [Reliability](#reliability)
+- [Security and data minimization](#security-and-data-minimization)
+- [Environment variables](#environment-variables)
+- [Read more](#read-more)
+
 ## Local setup
 
 You need Node.js 24 (24.15 or newer) or 26, [pnpm](https://pnpm.io/installation) 11 or newer, Docker and a free [Clerk](https://dashboard.clerk.com) account. Convex runs on your machine and needs no account.
@@ -48,7 +63,9 @@ pnpm convex run seed:demo '{"borrowerEmail":"you@example.com"}'
 
 You are now an admin on a board with six tools, one of which you should have returned two days ago.
 
-## Try both sides
+## Test it yourself
+
+### Try both sides
 
 The demo neighbors cannot sign in, so nobody answers when you ask for their tools. To see a whole loan, use two accounts, each in its own browser or in a private window. With a Clerk development instance, `you+clerk_test@example.com` works as an address, and its code is always `424242`.
 
@@ -60,15 +77,36 @@ The demo neighbors cannot sign in, so nobody answers when you ask for their tool
 
 For reminders, use the overdue loan from the demo data, as described next.
 
-## See the emails work
+### See the emails work
 
 No real email is sent. Everything lands in the test inbox at http://localhost:8025.
 
 - **Ask for a tool.** Its owner gets an email.
 - **Get reminded.** Run `pnpm run reminders:run`. Run it again, and you still have only one email.
-- **Break it.** Run `docker compose stop mailpit` and ask for another tool. The failure shows up under **Admin > Automation**. Run `docker compose start mailpit`, and the email arrives on the next retry. If you take the request back before that, the owner only hears that it was cancelled.
+- **Break it.** Run `docker compose stop mailpit` and ask for another tool. After about 20 seconds, the failed run shows up under **Admin > Automation**. Run `docker compose start mailpit`, and the email arrives on the next retry. If you take the request back before that, the owner only hears that it was cancelled.
 
-## How it works
+### Be the admin
+
+- **Trust a lender.** Under **Admin > Members**, switch on **Trusted Lender** for Marcus. A badge now shows next to his name on his tools.
+- **Remove a listing.** Under **Admin > Listings**, remove the stand mixer. It leaves the wall for everyone.
+- **Try it without the role.** Your second account has no **Admin** link, and http://localhost:3000/admin shows it no data.
+
+### Send a forged request
+
+Nobody can make n8n send an email, or read who is overdue, without the right signature. Both of these get a `401`:
+
+```sh
+curl -i -X POST http://localhost:5678/webhook/borrow-request-notifications \
+  -H 'content-type: application/json' -d '{"kind":"request_approved"}'
+
+curl -i http://localhost:3211/automation/overdue-loans
+```
+
+### Run the automated tests
+
+`pnpm test` covers access control, booking rules, signatures, retries, duplicates, the UI and the exported workflows. It needs no keys and no running services.
+
+## Architecture
 
 ```mermaid
 flowchart LR
@@ -81,12 +119,31 @@ flowchart LR
 
 Convex holds the data and every rule. When a request changes, Convex saves an email job along with it and tells n8n. n8n sends the email and reports back. If anything fails on the way, Convex tries again. Once a day, n8n also asks Convex who is overdue.
 
-## Security and privacy
+There are four n8n workflows in [`n8n/workflows/`](n8n/workflows): request notifications, overdue reminders, an error workflow, and a shared one that signs every call to Convex.
+
+## Reliability
+
+- **No email is forgotten.** Convex saves a change and its email job in one transaction. The job stays open until n8n reports that the email was sent. Convex tries up to five times over a little more than two hours, then an admin can send it again.
+- **Retries do not send duplicates.** There is one job per loan and event, and one reminder per loan and day. n8n has to claim a job before it sends the email, so two runs cannot both send it. [One rare gap](CONTEXT.md#reliability) remains.
+- **Old news is not sent.** If the loan changes while an email waits for a retry, the outdated email is dropped.
+- **Failures are visible.** When a run fails, the error workflow emails the operator and lists the run under **Admin > Automation**. That page also warns when the daily reminders have not run for 26 hours, because a schedule that never starts raises no error.
+
+## Security and data minimization
 
 - **Convex checks every action,** not only the UI. Members can change only their own listings, and only a tool's owner can answer requests for it.
 - **Convex and n8n sign their messages** to each other, with a different secret for each direction. Old, altered or unsigned messages are rejected.
 - **No secrets in the repository.** They live in git-ignored files, Convex and n8n's encrypted credentials.
-- **People see only what they need.** Visitors see tool names and categories. Lender and borrower see each other's email address only while a loan is approved. n8n gets just enough to write the email.
+- **Everyone gets only the data they need,** and so does n8n:
+
+| Who | Sees | Does not see |
+| --- | --- | --- |
+| Visitors | Name and category of available tools | Everything else. A return validator rejects extra fields |
+| Members | Listings, "Priya S.", booked dates | Email addresses, full surnames, who booked |
+| The two parties of an approved loan | Each other's email address, until the tool is returned | |
+| Admins | All loans and members | Email addresses |
+| n8n | Recipient's first name and email, and the tool name. Dates and the other party, as "Ben B.", only for the emails that mention them | User IDs, descriptions, roles |
+
+n8n deletes its execution logs after three days. Error messages from mail servers often quote addresses, so addresses are removed before errors are stored.
 
 ## Environment variables
 
@@ -108,7 +165,5 @@ You set the two Clerk keys. `.env.example` already holds the Clerk page settings
 
 ## Read more
 
-- [CONTEXT.md](CONTEXT.md): code map, loan rules, retries and security details
+- [CONTEXT.md](CONTEXT.md): code map, loan rules, the reasons behind the design, and all commands
 - [docs/production.md](docs/production.md): what I would change before going live
-
-`pnpm test` runs the tests. `pnpm run typecheck` and `pnpm run lint` check the code, and `pnpm run fmt` formats it.

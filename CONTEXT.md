@@ -8,7 +8,6 @@ How LendLoop works inside, and why it was built this way. To run the project, st
 - [Reliability](#reliability)
 - [Security](#security)
 - [Interface](#interface)
-- [Who sees what](#who-sees-what)
 - [Working on the project](#working-on-the-project)
 
 ## Where things are
@@ -85,6 +84,8 @@ A failed reminder leaves the admin page once a later one is sent or the loan is 
 
 ## Security
 
+Who sees which data is in the [README](README.md#security-and-data-minimization).
+
 **Access control lives in Convex.** Every client-callable function is built with one of four wrappers that load the user and check the role before the handler runs. There are two exceptions: the public tool list, and the function that creates the profile after sign-in. Ownership is then checked per document, from the verified token and never from an argument. Hiding a button is only a convenience. The public list takes no date, so a visitor cannot ask it about other days and find out when a tool is booked.
 
 **Nobody can become an admin through the app.** New users are always `user`. Roles change only through an internal function that needs deployment access. Admins also cannot act on other people's loans, because the brief does not give them that.
@@ -118,18 +119,6 @@ A failed reminder leaves the admin page once a later one is sent or the loan is 
 - **The keyboard focus follows the action.** It moves to what opened, and back to where it came from.
 
 **Interactive parts come from [ui-sdk](https://ui-sdk.dev).** It handles keyboard, focus and screen readers for the dialogs, calendar, selects, tabs and messages. The wrappers in `src/components/ui/` give them LendLoop's look. The version is pinned because ui-sdk is still in beta.
-
-## Who sees what
-
-| Who | Sees | Does not see |
-| --- | --- | --- |
-| Visitors | Name and category of available tools | Everything else. A return validator rejects extra fields |
-| Members | Listings, "Priya S.", booked dates | Email addresses, full surnames, who booked |
-| The two parties of an approved loan | Each other's email address, until the tool is returned | |
-| Admins | All loans and members | Email addresses |
-| n8n | Recipient's first name and email, and the tool name. Dates and the other party, as "Ben B.", only for the emails that mention them | User IDs, descriptions, roles |
-
-Error messages from mail servers often quote addresses, so addresses are removed before errors are stored. n8n deletes its execution logs after three days.
 
 ## Working on the project
 

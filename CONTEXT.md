@@ -58,6 +58,8 @@ These are decisions the brief left open.
 
 **Retries do not depend on the failing part.** Each delivery attempt schedules the next one before it starts. If the webhook call crashes, n8n is down, or n8n accepts the event and then dies, the next attempt still happens. After five attempts, a little over two hours in all, the row becomes `failed` and an admin can send it again.
 
+**Old news is not sent.** Every email announces a status of the loan. When the loan changes, emails about the old status that have not gone out become `superseded`: they are not retried, n8n cannot claim them, and admins cannot send them again. The loan's activity says why. n8n's claim checks once more, right before the email goes out. An email that n8n has already handed to the mail server cannot be called back.
+
 **Duplicates are harmless.** Every notification has a unique key: `loan:status` for requests, `loan:day` for reminders. Before sending, n8n claims the notification for ten minutes.
 
 - Two overlapping runs: only one gets the claim.

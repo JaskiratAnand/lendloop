@@ -7,6 +7,9 @@
  *   queued --claim by n8n--> sending --email sent--> sent
  *     ^                         |
  *     +---- n8n reports failure or its lease expires ----+   (after 5 attempts: failed)
+ *
+ * Each email announces a status of the loan. Once the loan has moved on, what
+ * was not sent yet becomes "superseded", or a late retry would bring old news.
  */
 import { v, type Infer } from "convex/values";
 import { internal } from "./_generated/api";
@@ -17,8 +20,10 @@ import {
   internalMutation,
   internalQuery,
   type MutationCtx,
+  type QueryCtx,
 } from "./_generated/server";
 import { appError, adminMutation } from "./lib/functions";
+import type { LoanStatus } from "./lib/loanRules";
 import { sign, SIGNATURE_HEADER, TIMESTAMP_HEADER } from "./lib/signature";
 import { firstName, publicName, sanitizeError } from "./lib/text";
 import type { notificationKindValidator } from "./schema";
@@ -37,6 +42,48 @@ export const CLAIM_LEASE_MS = 10 * MINUTE_MS;
 const WEBHOOK_TIMEOUT_MS = 10 * 1000;
 
 type NotificationKind = Infer<typeof notificationKindValidator>;
+
+/** The email is only true while the loan has this status. */
+const ANNOUNCED_STATUS: Record<NotificationKind, LoanStatus> = {
+  request_created: "requested",
+  request_approved: "approved",
+  request_declined: "declined",
+  request_cancelled: "cancelled",
+  loan_returned: "returned",
+  // Being approved is not enough for this one: see reminders.ts for the rest.
+  overdue_reminder: "approved",
+};
+
+async function isOutdated(ctx: QueryCtx, notification: Doc<"notifications">) {
+  const loan = await ctx.db.get("loans", notification.loanId);
+  return loan?.status !== ANNOUNCED_STATUS[notification.kind];
+}
+
+/**
+ * Call it when a loan changes status. Leaves alone what n8n is sending right
+ * now: that email may already be out, so its result decides.
+ */
+export async function supersedeOutdated(ctx: MutationCtx, loanId: Id<"loans">) {
+  for (const status of ["queued", "failed"] as const) {
+    const undelivered = await getByStatus(ctx, loanId, status);
+    for (const { _id } of undelivered) {
+      await ctx.db.patch("notifications", _id, { status: "superseded" });
+    }
+  }
+}
+
+async function getByStatus(
+  ctx: QueryCtx,
+  loanId: Id<"loans">,
+  status: Doc<"notifications">["status"],
+) {
+  return await ctx.db
+    .query("notifications")
+    .withIndex("by_loan_and_status", (q) =>
+      q.eq("loanId", loanId).eq("status", status),
+    )
+    .collect();
+}
 
 export async function enqueueNotification(
   ctx: MutationCtx,
@@ -73,14 +120,14 @@ export async function findByDedupeKey(ctx: MutationCtx, dedupeKey: string) {
  * Starts one delivery attempt and schedules the next one before knowing how this
  * one ends. Convex runs scheduled mutations exactly once but actions at most
  * once, so this keeps retrying even if the webhook call crashes half-way, or if
- * n8n accepts the webhook and then dies. Once the row is "sent" it stops.
+ * n8n accepts the webhook and then dies. It stops once the row is settled.
  */
 export const attemptDelivery = internalMutation({
   args: { notificationId: v.id("notifications") },
   handler: async (ctx, { notificationId }) => {
     const notification = await ctx.db.get("notifications", notificationId);
     if (!notification) return null;
-    if (notification.status === "sent" || notification.status === "failed") {
+    if (notification.status !== "queued" && notification.status !== "sending") {
       return null;
     }
 
@@ -91,6 +138,14 @@ export const attemptDelivery = internalMutation({
         internal.notifications.attemptDelivery,
         { notificationId },
       );
+      return null;
+    }
+
+    // Only gets here if the loan changed while n8n held the notification.
+    if (await isOutdated(ctx, notification)) {
+      await ctx.db.patch("notifications", notificationId, {
+        status: "superseded",
+      });
       return null;
     }
 
@@ -123,7 +178,8 @@ export const getWebhookPayload = internalQuery({
   args: { notificationId: v.id("notifications") },
   handler: async (ctx, { notificationId }) => {
     const notification = await ctx.db.get("notifications", notificationId);
-    if (!notification) return null;
+    // Settled or claimed since this delivery was scheduled.
+    if (notification?.status !== "queued") return null;
     const loan = await ctx.db.get("loans", notification.loanId);
     const recipient = await ctx.db.get("users", notification.recipientId);
     if (!loan || !recipient) return null;
@@ -221,13 +277,19 @@ export type ClaimResult =
   | { claimed: true; notificationId: Id<"notifications"> }
   | {
       claimed: false;
-      reason: "unknown" | "already_sent" | "in_progress" | "not_overdue";
+      reason:
+        | "unknown"
+        | "already_sent"
+        | "in_progress"
+        | "superseded"
+        | "not_overdue";
     };
 
 /**
  * n8n must claim a notification before it emails. Of two overlapping runs only
  * one gets it. Repeating a claim from the same run succeeds, so n8n can safely
- * retry when a response gets lost.
+ * retry when a response gets lost. This is also the last moment to stop an email
+ * that the loan has overtaken since n8n was told about it.
  */
 export async function claimNotification(
   ctx: MutationCtx,
@@ -242,6 +304,12 @@ export async function claimNotification(
     notification.claimedBy !== runId &&
     (notification.leaseExpiresAt ?? 0) > Date.now();
   if (heldByAnotherRun) return { claimed: false, reason: "in_progress" };
+  if (await isOutdated(ctx, notification)) {
+    await ctx.db.patch("notifications", notification._id, {
+      status: "superseded",
+    });
+    return { claimed: false, reason: "superseded" };
+  }
 
   await ctx.db.patch("notifications", notification._id, {
     status: "sending",
@@ -294,10 +362,12 @@ export const recordResult = internalMutation({
     ) {
       return { recorded: false };
     }
+    // Convex retries request notifications. Reminders are n8n's to retry: the
+    // next run picks the loan up again because nothing was sent.
+    const isReminder = notification.kind === "overdue_reminder";
+    const next = isReminder ? "failed" : "queued";
     await ctx.db.patch("notifications", notification._id, {
-      // Convex retries request notifications. Reminders are n8n's to retry: the
-      // next run picks the loan up again because nothing was sent.
-      status: notification.kind === "overdue_reminder" ? "failed" : "queued",
+      status: (await isOutdated(ctx, notification)) ? "superseded" : next,
       claimedBy: undefined,
       leaseExpiresAt: undefined,
       lastError: sanitizeError(args.error ?? "Email could not be sent"),
@@ -315,6 +385,12 @@ export const retryFailed = adminMutation({
       notification.kind === "overdue_reminder"
     ) {
       throw appError("CONFLICT", "Only failed request emails can be retried.");
+    }
+    if (await isOutdated(ctx, notification)) {
+      throw appError(
+        "CONFLICT",
+        "This email is out of date, because the request has moved on.",
+      );
     }
     await ctx.db.patch("notifications", notificationId, {
       status: "queued",

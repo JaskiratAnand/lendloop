@@ -28,6 +28,11 @@ function describe(email: Email, viewer: Party | undefined, now: number) {
   switch (email.status) {
     case "sent":
       return `${label} sent to ${recipient} ${formatAgo(email.at, now)}`;
+    case "superseded":
+      // A reminder only gets here after it failed. See convex/schema.ts.
+      return email.kind === "overdue_reminder"
+        ? `${label} to ${recipient} could not be delivered`
+        : `${label} to ${recipient} was not sent, because the loan changed first`;
     case "failed":
       return `${label} to ${recipient} could not be delivered`;
     default:

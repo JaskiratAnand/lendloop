@@ -54,7 +54,7 @@ No real email is sent. Everything lands in the test inbox at http://localhost:80
 
 - **Ask for a tool.** Its owner gets an email.
 - **Get reminded.** Run `pnpm run reminders:run`. Run it again, and you still have only one email.
-- **Break it.** Run `docker compose stop mailpit` and ask for another tool. The failure shows up under **Admin > Automation**. Run `docker compose start mailpit`, and the email arrives on the next retry.
+- **Break it.** Run `docker compose stop mailpit` and ask for another tool. The failure shows up under **Admin > Automation**. Run `docker compose start mailpit`, and the email arrives on the next retry. If you take the request back before that, the owner only hears that it was cancelled.
 
 ## How it works
 

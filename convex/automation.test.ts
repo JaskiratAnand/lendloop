@@ -7,6 +7,7 @@ import {
   callFromN8n,
   createBackend,
   DRILL,
+  expectError,
   getNotifications,
   inDays,
   mockN8n,
@@ -163,6 +164,129 @@ describe("webhooks to n8n", () => {
     expect(await getNotifications(t)).toMatchObject([
       { status: "failed", lastError: "n8n never confirmed delivery" },
     ]);
+  });
+});
+
+describe("an email that the loan has overtaken", () => {
+  const down = () => new Response(null, { status: 503 });
+  const byKind = async (kind: string) =>
+    (await getNotifications(t)).find((it) => it.kind === kind)!;
+  const claim = async (notificationId: string) =>
+    (
+      await callFromN8n(t, "POST", "/automation/notifications/claim", {
+        notificationId,
+        runId: "run-1",
+      })
+    ).json();
+  const report = (notificationId: string, status: "sent" | "failed") =>
+    callFromN8n(t, "POST", "/automation/notifications/result", {
+      notificationId,
+      runId: "run-1",
+      status,
+    });
+
+  test("is not sent by the next retry", async () => {
+    mockN8n(down);
+    const loanId = await requestLoan(borrower, toolId);
+    await letMinutesPass(2);
+    await borrower.mutation(api.loans.cancel, { loanId });
+
+    const n8n = mockN8n(accepted);
+    await letMinutesPass(180);
+    expect(new Set(webhooks(n8n).map(({ kind }) => kind))).toEqual(
+      new Set(["request_cancelled"]),
+    );
+    const { _id, status } = await byKind("request_created");
+    expect(status).toBe("superseded");
+    expect(await claim(_id)).toEqual({ claimed: false, reason: "superseded" });
+  });
+
+  test("is not sent if it was an approval, and the tool is back", async () => {
+    const loanId = await requestLoan(borrower, toolId);
+    await letMinutesPass(2);
+    mockN8n(down);
+    await lender.mutation(api.loans.approve, { loanId });
+    await letMinutesPass(2);
+    await lender.mutation(api.loans.markReturned, { loanId });
+
+    const n8n = mockN8n(accepted);
+    await letMinutesPass(180);
+    expect(new Set(webhooks(n8n).map(({ kind }) => kind))).toEqual(
+      new Set(["loan_returned"]),
+    );
+  });
+
+  test("cannot be claimed, even if n8n already knew about it", async () => {
+    mockN8n(accepted);
+    const loanId = await requestLoan(borrower, toolId);
+    await letMinutesPass(2);
+    const { _id } = await byKind("request_created");
+    await lender.mutation(api.loans.decline, { loanId });
+    expect(await claim(_id)).toEqual({ claimed: false, reason: "superseded" });
+  });
+
+  test.each([
+    ["failed", "superseded"],
+    ["sent", "sent"],
+  ] as const)(
+    "keeps its result if it was being sent: %s",
+    async (result, status) => {
+      mockN8n(accepted);
+      const loanId = await requestLoan(borrower, toolId);
+      await letMinutesPass(2);
+      const { _id } = await byKind("request_created");
+      expect(await claim(_id)).toMatchObject({ claimed: true });
+      await borrower.mutation(api.loans.cancel, { loanId });
+      await report(_id, result);
+      await letMinutesPass(180);
+      expect(await byKind("request_created")).toMatchObject({ status });
+    },
+  );
+
+  test("is dropped when n8n never says how sending it went", async () => {
+    mockN8n(accepted);
+    const loanId = await requestLoan(borrower, toolId);
+    await letMinutesPass(2);
+    const { _id } = await byKind("request_created");
+    await claim(_id);
+    await borrower.mutation(api.loans.cancel, { loanId });
+    await letMinutesPass(20);
+    expect(await byKind("request_created")).toMatchObject({
+      status: "superseded",
+    });
+  });
+
+  test("leaves the admin page and cannot be sent again from it", async () => {
+    const admin = await signInAsAdmin(t);
+    const failed = async () =>
+      (await admin.query(api.automation.getHealth, {})).failedNotifications;
+    mockN8n(down);
+    const loanId = await requestLoan(borrower, toolId);
+    await letMinutesPass(180);
+    const [{ _id, canRetry }] = await failed();
+    expect(canRetry).toBe(true);
+
+    await borrower.mutation(api.loans.cancel, { loanId });
+    expect(await failed()).toEqual([]);
+    await expectError(
+      admin.mutation(api.notifications.retryFailed, { notificationId: _id }),
+      "CONFLICT",
+    );
+  });
+
+  test("while a request that still waits can be sent again", async () => {
+    const admin = await signInAsAdmin(t);
+    mockN8n(down);
+    await requestLoan(borrower, toolId);
+    await letMinutesPass(180);
+    const { _id } = await byKind("request_created");
+    const n8n = mockN8n(accepted);
+    await admin.mutation(api.notifications.retryFailed, {
+      notificationId: _id,
+    });
+    await letMinutesPass(2);
+    expect(webhooks(n8n)).toMatchObject([{ kind: "request_created" }]);
+    expect(await claim(_id)).toMatchObject({ claimed: true });
   });
 });
 

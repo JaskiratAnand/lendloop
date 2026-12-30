@@ -17,7 +17,7 @@ import {
   type Party,
 } from "./lib/loanRules";
 import { publicName } from "./lib/text";
-import { enqueueNotification } from "./notifications";
+import { enqueueNotification, supersedeOutdated } from "./notifications";
 
 // Every request emails a neighbor, so nobody gets to send an unlimited number,
 // not even by cancelling and asking again.
@@ -38,6 +38,8 @@ export async function setLoanStatus(
   actor: Party = "lender",
 ) {
   await ctx.db.patch("loans", loan._id, { status });
+  // What has not gone out yet describes the old status, so it never should.
+  await supersedeOutdated(ctx, loan._id);
 
   const kind = {
     approved: "request_approved",

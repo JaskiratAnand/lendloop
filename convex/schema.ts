@@ -78,7 +78,8 @@ export default defineSchema({
     recipientId: v.id("users"),
     kind: notificationKindValidator,
     dedupeKey: v.string(),
-    status: literals("queued", "sending", "sent", "failed"),
+    // "superseded": never delivered, because the loan has moved on first.
+    status: literals("queued", "sending", "sent", "failed", "superseded"),
     attempts: v.number(),
     // While "sending": which n8n execution holds it, and until when.
     claimedBy: v.optional(v.string()),
@@ -87,6 +88,7 @@ export default defineSchema({
     lastError: v.optional(v.string()),
   })
     .index("by_loan", ["loanId"])
+    .index("by_loan_and_status", ["loanId", "status"])
     .index("by_dedupe_key", ["dedupeKey"])
     .index("by_status_and_kind", ["status", "kind"]),
 

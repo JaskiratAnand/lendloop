@@ -188,3 +188,35 @@ test("the newest email shows, older ones on request", async () => {
   await user.click(screen.getByRole("button", { name: /1 earlier email/ }));
   expect(screen.getByText(older)).toBeTruthy();
 });
+
+test("the log explains an email that was no longer true", () => {
+  const entry = { status: "superseded", at: Date.now(), recipient: "lender" };
+  renderLoans(
+    [
+      {
+        ...RETURNED,
+        activity: [{ ...entry, _id: "1", kind: "request_created" }],
+      } as Loan,
+      {
+        ...OVERDUE,
+        activity: [
+          {
+            ...entry,
+            _id: "2",
+            kind: "overdue_reminder",
+            recipient: "borrower",
+          },
+        ],
+      } as Loan,
+    ],
+    "lender",
+  );
+  expect(
+    screen.getByText(
+      "Request email to you was not sent, because the loan changed first",
+    ),
+  ).toBeTruthy();
+  expect(
+    screen.getByText("Reminder to the borrower could not be delivered"),
+  ).toBeTruthy();
+});

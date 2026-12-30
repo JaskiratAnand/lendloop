@@ -48,6 +48,18 @@ pnpm convex run seed:demo '{"borrowerEmail":"you@example.com"}'
 
 You are now an admin on a board with six tools, one of which you should have returned two days ago.
 
+## Try both sides
+
+The demo neighbors cannot sign in, so nobody answers when you ask for their tools. To see a whole loan, use two accounts, each in its own browser or in a private window. With a Clerk development instance, `you+clerk_test@example.com` works as an address, and its code is always `424242`.
+
+1. **As the lender,** sign in and list a drill under **My listings**.
+2. **As the borrower,** sign in, pick the drill from the wall and ask for it for today. The lender's email is in the test inbox at http://localhost:8025.
+3. **As the lender,** open **Incoming requests** and choose **Lend it**. Both of you now see each other's email address, and the borrower gets an email.
+4. **As the lender,** choose **It's back** once you have it again. The drill is available, the email addresses are gone, and each side can see under the loan which emails were sent.
+5. **As the borrower,** ask for it again. This time the lender chooses **Not this time**.
+
+For reminders, use the overdue loan from the demo data, as described next.
+
 ## See the emails work
 
 No real email is sent. Everything lands in the test inbox at http://localhost:8025.

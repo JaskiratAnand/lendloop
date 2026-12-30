@@ -16,6 +16,7 @@ How LendLoop works inside, and why it was built this way. To run the project, st
 | Path | Contents |
 | --- | --- |
 | `convex/lib/loanRules.ts` | The lending rules as pure functions. Mutations enforce them, and the UI uses the same ones to decide which buttons to show |
+| `convex/lib/bookings.ts` | Reads the approved loans of a tool. The wall, the calendar and the mutations all use it, so they cannot disagree about what is free |
 | `convex/lib/functions.ts` | `userQuery`, `userMutation`, `adminQuery`, `adminMutation`: authentication and role checks |
 | `convex/tools.ts`, `loans.ts`, `users.ts` | What the app can do |
 | `convex/notifications.ts` | The outbox: queueing, signing, retries, claims, results |

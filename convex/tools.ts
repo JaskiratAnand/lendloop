@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { getBookings } from "./lib/bookings";
 import { LIMITS } from "./lib/catalog";
 import { getToday } from "./lib/dates";
 import {
@@ -24,28 +25,20 @@ const toolFields = {
   description: v.string(),
 };
 
-async function getApprovedLoans(ctx: QueryCtx, toolId: Id<"tools">) {
-  return await ctx.db
-    .query("loans")
-    .withIndex("by_tool_and_status", (q) =>
-      q.eq("toolId", toolId).eq("status", "approved"),
-    )
-    .take(100);
-}
-
 async function describeTool(ctx: QueryCtx, tool: Doc<"tools">, today: string) {
-  const approvedLoans = await getApprovedLoans(ctx, tool._id);
+  const reservations = await getBookings(ctx, tool._id);
   return {
     _id: tool._id,
     name: tool.name,
     category: tool.category,
     condition: tool.condition,
     description: tool.description,
-    availability: getAvailability(approvedLoans, today),
+    availability: getAvailability(reservations, today),
     // Dates only: who has booked a tool is between them and the lender.
-    bookedRanges: approvedLoans
-      .map(({ startDate, endDate }) => ({ startDate, endDate }))
-      .sort((a, b) => a.startDate.localeCompare(b.startDate)),
+    bookedRanges: reservations.map(({ startDate, endDate }) => ({
+      startDate,
+      endDate,
+    })),
   };
 }
 
@@ -191,7 +184,7 @@ async function removeListing(
   // Nobody should be left waiting on a tool that is gone.
   const pending = await ctx.db
     .query("loans")
-    .withIndex("by_tool_and_status", (q) =>
+    .withIndex("by_tool_and_status_and_start_date", (q) =>
       q.eq("toolId", toolId).eq("status", "requested"),
     )
     .collect();
@@ -202,7 +195,7 @@ export const remove = userMutation({
   args: { toolId: v.id("tools") },
   handler: async (ctx, { toolId }) => {
     const tool = await getOwnTool(ctx, ctx.user, toolId);
-    if ((await getApprovedLoans(ctx, tool._id)).length > 0) {
+    if ((await getBookings(ctx, tool._id)).length > 0) {
       throw appError(
         "CONFLICT",
         "This tool has an active or upcoming loan. Finish or cancel it first.",

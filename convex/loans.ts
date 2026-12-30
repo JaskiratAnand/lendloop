@@ -4,6 +4,7 @@ import { v } from "convex/values";
 import { components } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { getBookings } from "./lib/bookings";
 import { getToday } from "./lib/dates";
 import { adminQuery, appError, userMutation, userQuery } from "./lib/functions";
 import {
@@ -79,17 +80,26 @@ async function getLoanForAction(
   return { loan, party };
 }
 
-async function getLoansOfTool(
-  ctx: QueryCtx,
-  toolId: Id<"tools">,
-  status: Loan["status"],
-) {
+async function getPendingRequests(ctx: QueryCtx, toolId: Id<"tools">) {
   return await ctx.db
     .query("loans")
-    .withIndex("by_tool_and_status", (q) =>
-      q.eq("toolId", toolId).eq("status", status),
+    .withIndex("by_tool_and_status_and_start_date", (q) =>
+      q.eq("toolId", toolId).eq("status", "requested"),
     )
     .collect();
+}
+
+/** The dates to block come from the same place as the ones the wall shows. */
+async function requireFree(
+  ctx: QueryCtx,
+  toolId: Id<"tools">,
+  dates: { startDate: string; endDate: string },
+  today: string,
+) {
+  const reservations = await getBookings(ctx, toolId);
+  if (reservations.some((loan) => blocksDates(loan, dates, today))) {
+    throw appError("CONFLICT", "The tool is already booked on those dates.");
+  }
 }
 
 export const request = userMutation({
@@ -109,12 +119,9 @@ export const request = userMutation({
       throw appError("INVALID", "This is your own tool.");
     }
 
-    const approved = await getLoansOfTool(ctx, toolId, "approved");
-    if (approved.some((loan) => blocksDates(loan, dates, today))) {
-      throw appError("CONFLICT", "The tool is already booked on those dates.");
-    }
+    await requireFree(ctx, toolId, dates, today);
 
-    const pending = await getLoansOfTool(ctx, toolId, "requested");
+    const pending = await getPendingRequests(ctx, toolId);
     if (pending.some((loan) => loan.borrowerId === ctx.user._id)) {
       throw appError(
         "CONFLICT",
@@ -153,15 +160,11 @@ export const approve = userMutation({
   handler: async (ctx, { loanId }) => {
     const { loan } = await getLoanForAction(ctx, ctx.user, loanId, "approve");
     const today = getToday();
-
-    const approved = await getLoansOfTool(ctx, loan.toolId, "approved");
-    if (approved.some((other) => blocksDates(other, loan, today))) {
-      throw appError("CONFLICT", "The tool is already booked on those dates.");
-    }
+    await requireFree(ctx, loan.toolId, loan, today);
     await setLoanStatus(ctx, loan, "approved");
 
     // Competing requests can no longer be granted, so tell those borrowers now.
-    const pending = await getLoansOfTool(ctx, loan.toolId, "requested");
+    const pending = await getPendingRequests(ctx, loan.toolId);
     for (const other of pending) {
       if (blocksDates(loan, other, today)) {
         await setLoanStatus(ctx, other, "declined");

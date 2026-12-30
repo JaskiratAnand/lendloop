@@ -61,7 +61,11 @@ export default defineSchema({
     endDate: v.string(),
     status: literals(...LOAN_STATUSES),
   })
-    .index("by_tool_and_status", ["toolId", "status"])
+    .index("by_tool_and_status_and_start_date", [
+      "toolId",
+      "status",
+      "startDate",
+    ])
     .index("by_lender_and_status", ["lenderId", "status"])
     .index("by_borrower_and_status", ["borrowerId", "status"])
     .index("by_status_and_end_date", ["status", "endDate"]),

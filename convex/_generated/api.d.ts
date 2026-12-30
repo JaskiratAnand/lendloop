@@ -10,6 +10,7 @@
 
 import type * as automation from "../automation.js";
 import type * as http from "../http.js";
+import type * as lib_bookings from "../lib/bookings.js";
 import type * as lib_catalog from "../lib/catalog.js";
 import type * as lib_dates from "../lib/dates.js";
 import type * as lib_functions from "../lib/functions.js";
@@ -32,6 +33,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   automation: typeof automation;
   http: typeof http;
+  "lib/bookings": typeof lib_bookings;
   "lib/catalog": typeof lib_catalog;
   "lib/dates": typeof lib_dates;
   "lib/functions": typeof lib_functions;

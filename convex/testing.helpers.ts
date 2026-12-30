@@ -3,7 +3,7 @@ import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test";
 import { convexTest } from "convex-test";
 import { expect, vi } from "vitest";
 import { api, internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { addDays, toIsoDate } from "./lib/dates";
 import { sign } from "./lib/signature";
 import schema from "./schema";
@@ -53,6 +53,27 @@ export async function requestLoan(
     toolId,
     startDate,
     endDate,
+  });
+}
+
+/** Skips the app's rules, for what takes days or a crowd to build up. */
+export async function insertLoan(
+  t: Backend,
+  toolId: Id<"tools">,
+  loan: Pick<Doc<"loans">, "startDate" | "endDate" | "status">,
+) {
+  return await t.run(async (ctx) => {
+    const tool = (await ctx.db.get("tools", toolId))!;
+    const borrower = await ctx.db
+      .query("users")
+      .filter((q) => q.neq(q.field("_id"), tool.ownerId))
+      .first();
+    return await ctx.db.insert("loans", {
+      toolId,
+      lenderId: tool.ownerId,
+      borrowerId: borrower!._id,
+      ...loan,
+    });
   });
 }
 

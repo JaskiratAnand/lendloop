@@ -7,6 +7,7 @@ import {
   DRILL,
   expectError,
   inDays,
+  insertLoan,
   mockN8n,
   NOW,
   requestLoan,
@@ -70,6 +71,28 @@ describe("signed out", () => {
     await expectError(t.mutation(api.tools.create, DRILL), "UNAUTHENTICATED");
     await expectError(t.mutation(api.users.syncProfile, {}), "UNAUTHENTICATED");
   });
+});
+
+test("a tool is out for everyone, however many bookings came first", async () => {
+  for (let day = 1; day <= 100; day++) {
+    await insertLoan(t, toolId, {
+      startDate: inDays(day),
+      endDate: inDays(day),
+      status: "approved",
+    });
+  }
+  const loanId = await requestLoan(borrower, toolId);
+  await lender.mutation(api.loans.approve, { loanId });
+
+  expect(await t.query(api.tools.listPublic, {})).toEqual([]);
+  const [tool] = await stranger.query(api.tools.list, { today });
+  expect(tool.availability).toEqual({ status: "on_loan", dueBack: today });
+  expect(tool.bookedRanges).toHaveLength(101);
+  expect(tool.bookedRanges).toContainEqual({
+    startDate: today,
+    endDate: today,
+  });
+  await expectError(requestLoan(stranger, toolId), "CONFLICT");
 });
 
 describe("listings", () => {

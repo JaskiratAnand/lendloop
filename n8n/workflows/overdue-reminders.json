@@ -10,12 +10,12 @@
       "typeVersion": 1,
       "position": [
         -40,
-        -280
+        -340
       ],
       "parameters": {
-        "content": "## Overdue reminders, daily\nRuns at 09:00 and again at 12:00. The second run is a catch-up: Convex allows one reminder per loan per day, so it only sends what the first run could not.\n\nTo try it now, press **Execute workflow**. Running it twice does not send twice.",
+        "content": "## Overdue reminders, daily\nRuns at 09:00 and again at 12:00. The second run is a catch-up: Convex allows one reminder per loan per day, so it only sends what the first run could not.\n\nLoans are handled **one at a time**. n8n retries a step for all of its items, so in a batch one bad address would repeat the emails to everyone else.\n\nTo try it now, press **Execute workflow**. Running it twice does not send twice.",
         "width": 820,
-        "height": 220
+        "height": 280
       }
     },
     {
@@ -125,13 +125,27 @@
       }
     },
     {
+      "id": "loop",
+      "name": "One loan at a time",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
       "id": "claim",
       "name": "Claim reminder",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        660,
-        0
+        880,
+        100
       ],
       "parameters": {
         "workflowId": {
@@ -191,8 +205,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        880,
-        0
+        1100,
+        100
       ],
       "parameters": {
         "conditions": {
@@ -225,8 +239,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1100,
-        0
+        1320,
+        100
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
@@ -239,8 +253,8 @@
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        1320,
-        0
+        1540,
+        100
       ],
       "parameters": {
         "fromEmail": "LendLoop <notifications@lendloop.example>",
@@ -269,8 +283,8 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        1560,
-        -20
+        1780,
+        40
       ],
       "parameters": {
         "workflowId": {
@@ -330,8 +344,8 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        1560,
-        180
+        1780,
+        240
       ],
       "parameters": {
         "workflowId": {
@@ -386,13 +400,70 @@
       }
     },
     {
+      "id": "mark",
+      "name": "Remember the failure",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2000,
+        240
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "m1",
+              "name": "failed",
+              "value": true,
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "any-failed",
+      "name": "Any failures?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        -160
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "any-failed-c",
+              "leftValue": "={{ $input.all().some((item) => item.json.failed === true) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
       "id": "stop",
       "name": "Fail this run",
       "type": "n8n-nodes-base.stopAndError",
       "typeVersion": 1,
       "position": [
-        1780,
-        180
+        1100,
+        -160
       ],
       "parameters": {
         "errorMessage": "At least one overdue reminder could not be sent. The next run will retry it."
@@ -437,7 +508,7 @@
       "main": [
         [
           {
-            "node": "Claim reminder",
+            "node": "One loan at a time",
             "type": "main",
             "index": 0
           }
@@ -460,6 +531,13 @@
         [
           {
             "node": "Write reminder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "One loan at a time",
             "type": "main",
             "index": 0
           }
@@ -496,6 +574,57 @@
       ]
     },
     "Report failure": {
+      "main": [
+        [
+          {
+            "node": "Remember the failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One loan at a time": {
+      "main": [
+        [
+          {
+            "node": "Any failures?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Claim reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report sent": {
+      "main": [
+        [
+          {
+            "node": "One loan at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remember the failure": {
+      "main": [
+        [
+          {
+            "node": "One loan at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any failures?": {
       "main": [
         [
           {

@@ -47,7 +47,7 @@ These are decisions the brief left open.
 | Workflow | Trigger | Does |
 | --- | --- | --- |
 | Borrow request notifications | Webhook from Convex | Verify signature, respond 202, claim, email, report result |
-| Overdue reminders | Daily at 09:00, with a catch-up at 12:00 | Fetch overdue loans, then claim, email and report each one |
+| Overdue reminders | Daily at 09:00, with a catch-up at 12:00 | Fetch overdue loans, then claim, email and report them one at a time |
 | Automation errors | Any failed run of the two above | Email the operator and report to Convex |
 | Signed request to Convex | Called by the others | The one place that signs, sends and retries calls to Convex |
 
@@ -62,8 +62,9 @@ These are decisions the brief left open.
 - Two overlapping runs: only one gets the claim.
 - The same run repeats a claim because a response got lost: it succeeds.
 - A write-back arrives twice: the second changes nothing.
+- An address is rejected: only that reminder is retried. n8n repeats a step for all of its items, so reminders go through one loan at a time.
 
-One gap remains. If an email is sent but all three attempts to report it back fail, the claim expires and the email is sent again. For messages between neighbors, a rare duplicate is better than a missing one.
+One gap remains. If an email is sent but all three attempts to report it back fail, the claim expires and that one email is sent again. A reminder run stops there, and the next run does the rest. For messages between neighbors, a rare duplicate is better than a missing one.
 
 **Failures are visible.**
 
@@ -147,7 +148,7 @@ You set the two Clerk keys. `.env.example` already holds the Clerk page settings
 | Command | Does |
 | --- | --- |
 | `pnpm run dev` | Runs the app and Convex together. If one stops, so does the other. `pnpm run dev:app` and `pnpm run dev:convex` run them apart |
-| `pnpm test` | Backend: access control, booking rules, signatures, who gets which email, retries and idempotency. UI: the public page, the wall and its filters, requesting, lending, listing and admin tasks. n8n: the exported workflows are active, scheduled and report their failures |
+| `pnpm test` | Backend: access control, booking rules, signatures, who gets which email, retries and idempotency. UI: the public page, the wall and its filters, requesting, lending, listing and admin tasks. n8n: the exported workflows are active, scheduled, report their failures and send reminders one at a time |
 | `pnpm run typecheck` | Checks types |
 | `pnpm run lint` | Checks the code with oxlint |
 | `pnpm run fmt` | Formats the code with oxfmt. `pnpm run fmt:check` only reports |

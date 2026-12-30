@@ -15,6 +15,26 @@ test.each(["lendloopNotifications", "lendloopReminders"])(
   },
 );
 
+// n8n retries a step for all of its items. With more than one loan per step, one
+// bad address would send everyone else the same reminder again.
+test("reminders are claimed, sent and reported one loan at a time", () => {
+  const { nodes, connections } = workflows.find(
+    (it) => it.id === "lendloopReminders",
+  );
+  const loop = nodes.find(
+    (node: { type: string }) => node.type === "n8n-nodes-base.splitInBatches",
+  );
+  expect(loop.parameters.batchSize).toBe(1);
+
+  const next = (name: string, output = 0): string =>
+    connections[name].main[output][0].node;
+  expect(next("One item per loan")).toBe(loop.name);
+  expect(next(loop.name, 1)).toBe("Claim reminder");
+  expect(next("Claimed?", 1)).toBe(loop.name);
+  expect(next("Report sent")).toBe(loop.name);
+  expect(next(next("Report failure"))).toBe(loop.name);
+});
+
 test("reminders run on a daily schedule", () => {
   const reminders = workflows.find((it) => it.id === "lendloopReminders");
   const types = reminders.nodes.map((node: { type: string }) => node.type);

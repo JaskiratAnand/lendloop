@@ -74,9 +74,27 @@ Convex holds the data and every rule. When a request changes, Convex saves an em
 - **No secrets in the repository.** They live in git-ignored files, Convex and n8n's encrypted credentials.
 - **People see only what they need.** Visitors see tool names and categories. Lender and borrower see each other's email address only while a loan is approved. n8n gets just enough to write the email.
 
+## Environment variables
+
+You set the two Clerk keys. `.env.example` already holds the Clerk page settings, and `pnpm run setup` takes care of the rest. You can run it again at any time, because it keeps existing secrets. Stop `pnpm run dev` first.
+
+| Variable | Lives in | Purpose |
+| --- | --- | --- |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | `.env.local` | Clerk, public |
+| `CLERK_SECRET_KEY` | `.env.local` | Clerk, server only |
+| `NEXT_PUBLIC_CLERK_SIGN_IN_URL`, `..._SIGN_UP_URL` | `.env.local` | LendLoop's own sign-in and sign-up pages |
+| `NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL`, `..._SIGN_UP_FALLBACK_REDIRECT_URL` | `.env.local` | Where people land after signing in or up |
+| `NEXT_PUBLIC_CONVEX_URL` | `.env.local` | Written by the Convex CLI |
+| `CLERK_JWT_ISSUER_DOMAIN` | Convex | Whose tokens to trust. Derived from the publishable key |
+| `N8N_WEBHOOK_URL` | Convex | Where to send request notifications |
+| `CONVEX_TO_N8N_SECRET` | Convex, n8n credential | Signs webhooks |
+| `N8N_TO_CONVEX_SECRET` | Convex, n8n credential | Signs calls back to Convex |
+| `N8N_ENCRYPTION_KEY` | `n8n/n8n.env` | Encrypts credentials stored in n8n |
+| `SMTP_*` | `n8n/credentials.env`, n8n credential | Mailpit by default. Point it at a real provider to send real email |
+
 ## Read more
 
-- [CONTEXT.md](CONTEXT.md): code map, loan rules, retries, security details and all environment variables
+- [CONTEXT.md](CONTEXT.md): code map, loan rules, retries and security details
 - [docs/production.md](docs/production.md): what I would change before going live
 
 `pnpm test` runs the tests. `pnpm run typecheck` and `pnpm run lint` check the code, and `pnpm run fmt` formats it.

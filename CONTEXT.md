@@ -9,7 +9,6 @@ How LendLoop works inside, and why it was built this way. To run the project, st
 - [Security](#security)
 - [Interface](#interface)
 - [Who sees what](#who-sees-what)
-- [Environment variables](#environment-variables)
 - [Working on the project](#working-on-the-project)
 
 ## Where things are
@@ -124,24 +123,6 @@ The last one matters because a schedule that does not run raises no error.
 | n8n | Recipient's first name and email, tool name, dates, and for request emails "Ben B." as the other party | User IDs, descriptions, roles |
 
 Error messages from mail servers often quote addresses, so addresses are removed before errors are stored. n8n deletes its execution logs after three days.
-
-## Environment variables
-
-You set the two Clerk keys. `.env.example` already holds the Clerk page settings, and `pnpm run setup` takes care of the rest. You can run it again at any time, because it keeps existing secrets. Stop `pnpm run dev` first.
-
-| Variable | Lives in | Purpose |
-| --- | --- | --- |
-| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | `.env.local` | Clerk, public |
-| `CLERK_SECRET_KEY` | `.env.local` | Clerk, server only |
-| `NEXT_PUBLIC_CLERK_SIGN_IN_URL`, `..._SIGN_UP_URL` | `.env.local` | LendLoop's own sign-in and sign-up pages |
-| `NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL`, `..._SIGN_UP_FALLBACK_REDIRECT_URL` | `.env.local` | Where people land after signing in or up |
-| `NEXT_PUBLIC_CONVEX_URL` | `.env.local` | Written by the Convex CLI |
-| `CLERK_JWT_ISSUER_DOMAIN` | Convex | Whose tokens to trust. Derived from the publishable key |
-| `N8N_WEBHOOK_URL` | Convex | Where to send request notifications |
-| `CONVEX_TO_N8N_SECRET` | Convex, n8n credential | Signs webhooks |
-| `N8N_TO_CONVEX_SECRET` | Convex, n8n credential | Signs calls back to Convex |
-| `N8N_ENCRYPTION_KEY` | `n8n/n8n.env` | Encrypts credentials stored in n8n |
-| `SMTP_*` | `n8n/credentials.env`, n8n credential | Mailpit by default. Point it at a real provider to send real email |
 
 ## Working on the project
 

@@ -6,7 +6,7 @@ type Named = { name: string; category: Category };
 
 /** The grid that tools hang in. Long ones take two places. */
 export const WALL_GRID =
-  "grid auto-rows-[10rem] grid-flow-dense grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(9.25rem,1fr))] sm:gap-x-6";
+  "grid auto-rows-40 grid-flow-dense grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(9.25rem,1fr))] sm:gap-x-6";
 
 /** Lays a picture over the painted shape. */
 export const FILL = "absolute inset-0 size-full";
@@ -36,7 +36,7 @@ export function Place({
           {children}
         </span>
         <span className="w-full leading-tight">
-          <span className="line-clamp-2 text-[0.9375rem] font-bold text-balance break-words">
+          <span className="line-clamp-2 text-[0.9375rem] font-bold text-balance wrap-break-word">
             {tool.name}
           </span>{" "}
           <span className={`text-sm ${isOut ? "" : "text-board-text"}`}>

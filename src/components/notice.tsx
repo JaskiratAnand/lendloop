@@ -23,7 +23,7 @@ export function Notice({
           className="size-40 sm:size-56"
         />
         <div className="max-w-md">
-          <h1 className="text-3xl font-extrabold font-stretch-[112%] sm:text-4xl">
+          <h1 className="text-3xl font-extrabold font-stretch-112% sm:text-4xl">
             {title}
           </h1>
           <p className="mt-3 mb-6 text-lg text-pretty text-board-text">

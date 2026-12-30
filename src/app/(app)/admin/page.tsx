@@ -19,7 +19,7 @@ export default async function Page() {
         tabIndex={-1}
         className="surface mx-auto w-full max-w-6xl flex-1 rounded-t-2xl px-5 pt-8 pb-16 outline-none sm:px-8"
       >
-        <h1 className="mb-5 text-3xl font-extrabold font-stretch-[112%]">
+        <h1 className="mb-5 text-3xl font-extrabold font-stretch-112%">
           Admin
         </h1>
         <AdminPanel />

@@ -21,7 +21,7 @@ export function LoadingWall() {
         </ul>
       </div>
       <div
-        className={`surface max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:h-16 max-lg:rounded-t-2xl lg:w-[25rem] ${bench === "closed" ? "lg:hidden" : ""}`}
+        className={`surface max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:h-16 max-lg:rounded-t-2xl lg:w-100 ${bench === "closed" ? "lg:hidden" : ""}`}
       />
     </div>
   );

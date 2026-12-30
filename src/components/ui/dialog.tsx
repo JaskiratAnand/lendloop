@@ -59,7 +59,7 @@ export function Dialog({
       <DialogContent className={DIALOG_CLASS}>
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <DialogTitle className="text-xl font-extrabold break-words">
+            <DialogTitle className="text-xl font-extrabold wrap-break-word">
               {title}
             </DialogTitle>
             {description && (

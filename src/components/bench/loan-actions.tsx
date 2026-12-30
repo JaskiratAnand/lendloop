@@ -93,9 +93,7 @@ export function LoanActions({
   return (
     <>
       <Reveal isOpen={!isAsking}>
-        <div
-          className={`flex flex-wrap gap-1 pt-2 ${isInRow ? "pl-[4.5rem]" : ""}`}
-        >
+        <div className={`flex flex-wrap gap-1 pt-2 ${isInRow ? "pl-18" : ""}`}>
           {steps.map(({ action, label, isMain }) => (
             <Button
               key={action}

@@ -29,7 +29,7 @@ export function Bench({ children }: { children: React.ReactNode }) {
         id="bench"
         aria-label="Your bench"
         data-bench={bench}
-        className="group/bench surface fixed inset-x-0 top-16 bottom-0 z-30 flex flex-col rounded-t-2xl shadow-[0_-12px_40px_rgb(0_0_0/0.3)] max-lg:not-data-[bench=open]:translate-y-[calc(100%-4rem-env(safe-area-inset-bottom))] lg:sticky lg:inset-x-auto lg:top-0 lg:h-dvh lg:w-[25rem] lg:shrink-0 lg:rounded-none lg:shadow-none lg:data-[bench=closed]:-mr-[25rem]"
+        className="group/bench surface fixed inset-x-0 top-16 bottom-0 z-30 flex flex-col rounded-t-2xl shadow-[0_-12px_40px_rgb(0_0_0/0.3)] max-lg:not-data-[bench=open]:translate-y-[calc(100%-4rem-env(safe-area-inset-bottom))] lg:sticky lg:inset-x-auto lg:top-0 lg:h-dvh lg:w-100 lg:shrink-0 lg:rounded-none lg:shadow-none lg:data-[bench=closed]:-mr-100"
       >
         <Handle />
         {/* Keeps the rows of a view together while it comes or goes. */}
@@ -171,7 +171,7 @@ export function BenchView({
     <h2
       id={BENCH_TITLE_ID}
       tabIndex={-1}
-      className="max-w-full min-w-0 text-2xl font-extrabold font-stretch-[110%] break-words outline-none"
+      className="max-w-full min-w-0 text-2xl font-extrabold font-stretch-110% wrap-break-word outline-none"
     >
       {title}
     </h2>

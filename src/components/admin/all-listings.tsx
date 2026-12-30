@@ -62,7 +62,7 @@ export function AllListings() {
               </ConfirmButton>
             }
           >
-            <p className="max-w-prose text-pretty break-words">
+            <p className="max-w-prose text-pretty wrap-break-word">
               {tool.description}
             </p>
             <RowFacts>

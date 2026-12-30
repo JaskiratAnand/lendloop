@@ -73,7 +73,7 @@ export function AutomationHealth() {
                   <p className="font-bold">
                     {KIND_LABELS[notification.kind]}: {notification.toolName}
                   </p>
-                  <p className="text-sm break-words text-muted">
+                  <p className="text-sm wrap-break-word text-muted">
                     {notification.lastError},{" "}
                     {formatAgo(notification.createdAt, now)}
                   </p>
@@ -115,7 +115,7 @@ export function AutomationHealth() {
             {workflowErrors.map((run) => (
               <li key={run._id} className="py-4">
                 <p className="font-bold">{run.workflowName}</p>
-                <p className="text-sm break-words text-muted">
+                <p className="text-sm wrap-break-word text-muted">
                   {run.message} At step &ldquo;{run.nodeName}&rdquo;, execution{" "}
                   {run.executionId}, {formatAgo(run.at, now)}
                 </p>

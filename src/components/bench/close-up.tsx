@@ -116,7 +116,7 @@ function Details({
           <span>{tool.isMine ? "Your tool" : `From ${tool.ownerName}`}</span>
           {tool.ownerIsTrusted && <TrustedBadge />}
         </RowFacts>
-        <p className="max-w-prose text-pretty break-words">
+        <p className="max-w-prose text-pretty wrap-break-word">
           {tool.description}
         </p>
         <div className="text-sm">

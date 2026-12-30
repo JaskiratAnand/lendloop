@@ -55,7 +55,7 @@ export function EmailLog({
   if (!latest) return null;
   const line = (email: Email) => (
     <p key={email._id} className="flex items-start gap-2 text-muted">
-      <Mail size={14} aria-hidden className="mt-[3px] shrink-0" />
+      <Mail size={14} aria-hidden className="mt-0.75 shrink-0" />
       {describe(email, viewer, now)}
     </p>
   );
@@ -64,7 +64,7 @@ export function EmailLog({
       {line(latest)}
       {earlier.length > 0 && (
         <Collapsible>
-          <CollapsibleTrigger className="ml-[22px] min-h-7 gap-1 text-sm font-medium text-muted transition-colors duration-150 hover:text-ink">
+          <CollapsibleTrigger className="ml-5.5 min-h-7 gap-1 text-sm font-medium text-muted transition-colors duration-150 hover:text-ink">
             {earlier.length} earlier {earlier.length === 1 ? "email" : "emails"}
           </CollapsibleTrigger>
           <CollapsiblePanel className="h-(--collapsible-panel-height) space-y-1 overflow-hidden transition-[height] duration-200 ease-out data-ending-style:h-0 data-starting-style:h-0">

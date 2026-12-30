@@ -44,9 +44,7 @@ export function ToolPicture({
     </svg>
   );
   return (
-    <span
-      className={`grid [container-type:size] place-items-center ${className}`}
-    >
+    <span className={`grid @container-size place-items-center ${className}`}>
       {glideName ? (
         <ViewTransition name={glideName} share="tool" default="none">
           {drawing}

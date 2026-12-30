@@ -35,7 +35,9 @@ export function Row({
       <div className="row-span-4 h-12 *:size-full @2xl:row-span-2">
         {picture}
       </div>
-      <Heading className="leading-snug font-bold break-words">{title}</Heading>
+      <Heading className="leading-snug font-bold wrap-break-word">
+        {title}
+      </Heading>
       <div className="col-start-2 text-sm leading-6 empty:hidden @2xl:col-start-3 @2xl:row-span-2 @2xl:row-start-1">
         {status}
       </div>

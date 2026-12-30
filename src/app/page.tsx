@@ -36,7 +36,7 @@ export default async function PublicPage() {
       </header>
       <main>
         <PublicWall firstTools={tools}>
-          <h1 className="text-[2.5rem] leading-[0.98] font-extrabold tracking-[-0.02em] font-stretch-[112%] max-[22rem]:text-[2.125rem] sm:text-6xl xl:text-[4.25rem]">
+          <h1 className="text-[2.5rem] leading-[0.98] font-extrabold tracking-[-0.02em] font-stretch-112% max-[22rem]:text-[2.125rem] sm:text-6xl xl:text-[4.25rem]">
             <span className="block">Borrow what you need.</span>{" "}
             <span className="block">Lend what you don&rsquo;t.</span>
           </h1>

@@ -38,6 +38,7 @@ These are decisions the brief left open.
 - **Only the lender marks a loan as returned.** Otherwise a borrower could silence their own reminders.
 - **Approving a request declines overlapping ones,** and those borrowers are told right away.
 - **An overdue tool stays unavailable** until it is returned, whatever its end date says.
+- **A late borrower can cost the next one their days.** That next loan gets no reminders and does not count as late while the tool is out. The lender can cancel it as never handed over, also after the tool is back, because the loan keeps the day it came back. Borrowers cannot do this themselves. If the tool comes back with days to spare, the loan goes on as usual. If it comes back too late, the loan no longer reserves the tool.
 - **Loans last up to 30 days** and can start up to 180 days ahead.
 - **Contact details unlock on approval,** because people have to arrange the hand-over somehow.
 - **Deleting a listing hides it,** so past loans keep their history. Owners cannot delete a tool with an active or upcoming loan. Admins can remove any listing, and a running loan stays open until the tool is back.

@@ -1,6 +1,6 @@
 "use client";
 
-import { isOpen } from "@convex/lib/loanRules";
+import { isOpen, isWithBorrower } from "@convex/lib/loanRules";
 import { memo } from "react";
 import { formatDay } from "@/lib/format";
 import { showOnBench } from "@/lib/use-board-url";
@@ -14,16 +14,18 @@ function describe(
   myLoans: MyLoan[],
   today: string,
 ): React.ReactNode {
-  const booked = myLoans.find((loan) => loan.status === "approved");
   if (availability.status === "on_loan") {
     const isLate = availability.dueBack < today;
-    if (booked && booked.startDate <= today) {
+    if (myLoans.some((loan) => isWithBorrower(loan, today))) {
       return isLate ? "You have it, late" : "You have it";
     }
     return isLate ? "Late" : `Back ${formatDay(availability.dueBack)}`;
   }
+  const booked = myLoans.find(
+    (loan) => loan.status === "approved" && loan.startDate > today,
+  );
   if (booked) return `Yours from ${formatDay(booked.startDate)}`;
-  if (myLoans.length > 0) return "You asked";
+  if (myLoans.some((loan) => loan.status === "requested")) return "You asked";
   if (isMine) return "Your tool";
   return (
     <>

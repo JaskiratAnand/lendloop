@@ -6,7 +6,7 @@ import {
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { getBookings } from "./lib/bookings";
+import { getBookings, getReservations } from "./lib/bookings";
 import { LIMITS, type Category } from "./lib/catalog";
 import { getToday } from "./lib/dates";
 import {
@@ -32,7 +32,7 @@ const toolFields = {
 };
 
 async function describeTool(ctx: QueryCtx, tool: Doc<"tools">, today: string) {
-  const reservations = await getBookings(ctx, tool._id);
+  const reservations = await getReservations(ctx, tool._id);
   return {
     _id: tool._id,
     name: tool.name,

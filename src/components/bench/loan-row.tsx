@@ -1,7 +1,12 @@
 "use client";
 
 import { daysBetween, toIsoDate } from "@convex/lib/dates";
-import { isOverdue, type Party } from "@convex/lib/loanRules";
+import {
+  isHeldUp,
+  isOverdue,
+  isWithBorrower,
+  type Party,
+} from "@convex/lib/loanRules";
 import { ViewTransition } from "react";
 import {
   formatDay,
@@ -31,7 +36,12 @@ function describe(loan: MyLoan, party: Party, today: string): string {
   const who = party === "lender" ? name : `From ${name}`;
   if (isOverdue(loan, today))
     return `${who}, due back ${formatDay(loan.endDate)}`;
-  return loan.status === "approved" && loan.startDate <= today
+  if (isHeldUp(loan, today)) {
+    return loan.pickup === "blocked"
+      ? `${who}, ${range}. It is still out with someone else.`
+      : `${who}, ${range}. It came back too late.`;
+  }
+  return isWithBorrower(loan, today)
     ? `${who}, until ${formatDay(loan.endDate)}`
     : `${who}, ${range}`;
 }

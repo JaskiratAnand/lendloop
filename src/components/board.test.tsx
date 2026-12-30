@@ -271,6 +271,17 @@ describe("a picked tool", () => {
       "This was due back Jun 13",
       false,
     ],
+    [
+      "held up by the loan before",
+      {
+        status: "approved",
+        startDate: "2026-06-14",
+        endDate: "2026-06-14",
+        pickup: "blocked",
+      },
+      "This is not back yet",
+      true,
+    ],
   ] as const)("%s: says so", (_, state, title, canAskAgain) => {
     mine = [
       sampleLoan({
@@ -515,6 +526,22 @@ describe("the bench", () => {
     expect(handle().getAttribute("aria-expanded")).toBe("true");
     await user.keyboard("{Enter}");
     expect(window.location.search).toBe("");
+  });
+
+  test("does not call someone late who never got the tool", () => {
+    mine = (["blocked", "missed"] as const).map((pickup) =>
+      sampleLoan({
+        toolName: `Tent ${pickup}`,
+        status: "approved",
+        startDate: "2026-06-13",
+        endDate: "2026-06-13",
+        pickup,
+      }),
+    );
+    renderBoard();
+    expect(bench().queryByText(/was due back/)).toBeNull();
+    expect(bench().queryByText(/waiting for you/)).toBeNull();
+    expect(bench().getAllByText("Not handed over")).toHaveLength(2);
   });
 
   test("leads to every view, also when there is nothing in it yet", () => {

@@ -102,12 +102,52 @@ test("lenders answer, and say when a tool is back", () => {
   ]);
 });
 
+describe("a loan that was held up by the one before", () => {
+  const heldUp = (pickup: Loan["pickup"], endDate = "2026-06-13") =>
+    sampleLoan({
+      toolName: "Drill",
+      status: "approved",
+      startDate: "2026-06-13",
+      endDate,
+      pickup,
+    });
+
+  test.each([
+    [heldUp("blocked"), ["Never handed over Drill, Mia L."]],
+    [
+      heldUp("missed"),
+      ["It's back Drill, Mia L.", "Never handed over Drill, Mia L."],
+    ],
+    [
+      heldUp("delayed", "2026-06-20"),
+      ["It's back Drill, Mia L.", "Never handed over Drill, Mia L."],
+    ],
+  ])("can be closed by the lender: %o", (loan, expected) => {
+    renderLoans([loan], "lender");
+    expect(buttons()).toEqual(expected);
+  });
+
+  test("cannot be closed by the borrower", () => {
+    renderLoans(
+      [heldUp("blocked"), { ...heldUp("missed"), _id: "2" as Loan["_id"] }],
+      "borrower",
+    );
+    expect(buttons()).toEqual([]);
+  });
+});
+
 describe("every action asks first, then does what it says", () => {
   test.each([
     [WAITING, "Lend it", "Yes, lend it", "loans:approve"],
     [WAITING, "Not this time", "Yes, say no", "loans:decline"],
     [ON_LOAN, "It's back", "Yes, it is back", "loans:markReturned"],
     [UPCOMING, "Cancel loan", "Yes, cancel it", "loans:cancel"],
+    [
+      { ...ON_LOAN, pickup: "blocked" },
+      "Never handed over",
+      "Yes, cancel it",
+      "loans:cancel",
+    ],
   ] as const)("%o: %s", async (loan, label, confirmLabel, name) => {
     const user = renderLoans([loan], "lender");
     const opener = screen.getByRole("button", {

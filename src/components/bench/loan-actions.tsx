@@ -54,7 +54,7 @@ export function LoanActions({
       other.toolId === loan.toolId &&
       blocksDates(loan, other, today),
   );
-  const steps = useSteps(loan, rivals).filter(({ action }) =>
+  const steps = useSteps(loan, rivals, today).filter(({ action }) =>
     canPerform(action, party, loan, today),
   );
   const [asked, setAsked] = useState<LoanAction | null>(null);
@@ -147,7 +147,7 @@ export function LoanActions({
   );
 }
 
-function useSteps(loan: MyLoan, rivals: MyLoan[]): Step[] {
+function useSteps(loan: MyLoan, rivals: MyLoan[], today: string): Step[] {
   const approve = useMutation(api.loans.approve);
   const decline = useMutation(api.loans.decline);
   const cancel = useMutation(api.loans.cancel);
@@ -160,6 +160,7 @@ function useSteps(loan: MyLoan, rivals: MyLoan[]): Step[] {
     rivals.map(({ otherParty }) => formatFirstName(otherParty.name)),
   );
   const isAgreed = loan.status === "approved";
+  const hasStarted = isAgreed && loan.startDate <= today;
 
   return [
     {
@@ -195,18 +196,30 @@ function useSteps(loan: MyLoan, rivals: MyLoan[]): Step[] {
       run: () => markReturned(args),
       done: `${toolName} is marked as returned`,
     },
-    {
-      action: "cancel",
-      label: isAgreed ? "Cancel loan" : "Take it back",
-      question: isAgreed
-        ? `Cancel the loan of ${toolName}?`
-        : "Take your request back?",
-      consequence: `${name} gets an email about it. To borrow it after all, a new request is needed.`,
-      confirmLabel: isAgreed ? "Yes, cancel it" : "Yes, take it back",
-      run: () => cancel(args),
-      done: isAgreed
-        ? `The loan of ${toolName} is cancelled`
-        : `Your request for ${toolName} is taken back`,
-    },
+    // Two ways to cancel: before the first day, and after a loan before this one
+    // kept the tool for too long.
+    hasStarted
+      ? {
+          action: "cancel",
+          label: "Never handed over",
+          question: `Did ${name} never get ${toolName}?`,
+          consequence: `This cancels the loan. ${name} gets an email, and you no longer see each other's email address.`,
+          confirmLabel: "Yes, cancel it",
+          run: () => cancel(args),
+          done: `The loan of ${toolName} is cancelled`,
+        }
+      : {
+          action: "cancel",
+          label: isAgreed ? "Cancel loan" : "Take it back",
+          question: isAgreed
+            ? `Cancel the loan of ${toolName}?`
+            : "Take your request back?",
+          consequence: `${name} gets an email about it. To borrow it after all, a new request is needed.`,
+          confirmLabel: isAgreed ? "Yes, cancel it" : "Yes, take it back",
+          run: () => cancel(args),
+          done: isAgreed
+            ? `The loan of ${toolName} is cancelled`
+            : `Your request for ${toolName} is taken back`,
+        },
   ];
 }

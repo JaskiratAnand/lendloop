@@ -61,6 +61,9 @@ export default defineSchema({
     startDate: v.string(),
     endDate: v.string(),
     status: literals(...LOAN_STATUSES),
+    // Set if the tool was still out on an earlier loan when this one began: the
+    // day it came back. Without it, a missed pickup looks like a late return.
+    toolBackOn: v.optional(v.string()),
   })
     .index("by_tool_and_status_and_start_date", [
       "toolId",

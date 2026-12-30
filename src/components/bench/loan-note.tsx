@@ -1,7 +1,7 @@
 "use client";
 
 import { daysBetween } from "@convex/lib/dates";
-import { isOverdue, type Party } from "@convex/lib/loanRules";
+import { isHeldUp, isOverdue, type Party } from "@convex/lib/loanRules";
 import { useEffect, useRef } from "react";
 import {
   formatDay,
@@ -37,6 +37,25 @@ function describe(loan: MyLoan, party: Party, today: string) {
           title: `Yours for ${range}`,
           text: `${name} said yes. Write to agree on the hand-over.`,
         };
+  }
+  if (isHeldUp(loan, today)) {
+    const isStillOut = loan.pickup === "blocked";
+    if (isLender) {
+      return {
+        title: isStillOut
+          ? `${name} is waiting for it`
+          : `${name} could not get it`,
+        text: isStillOut
+          ? `Booked for ${range}, but it is not back from the loan before.`
+          : `Booked for ${range}, but it came back too late. Close the loan if they never got it.`,
+      };
+    }
+    return {
+      title: isStillOut ? "This is not back yet" : "This came back too late",
+      text: isStillOut
+        ? `You booked ${range}, but someone else still has it. Write to ask ${name} what is possible.`
+        : `You booked ${range}. There is nothing to bring back, and ${name} can close the loan.`,
+    };
   }
   const isLate = isOverdue(loan, today);
   if (isLender) {

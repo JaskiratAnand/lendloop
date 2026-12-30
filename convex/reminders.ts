@@ -5,6 +5,7 @@ import {
   internalQuery,
   type QueryCtx,
 } from "./_generated/server";
+import { withPickup } from "./lib/bookings";
 import { daysBetween, getToday } from "./lib/dates";
 import { isOverdue } from "./lib/loanRules";
 import { firstName } from "./lib/text";
@@ -34,19 +35,24 @@ async function wasRemindedToday(
   return reminder?.status === "sent";
 }
 
-/** Overdue loans that still need today's reminder, longest overdue first. */
+/**
+ * Overdue loans that still need today's reminder, longest overdue first. The
+ * index finds every loan past its end date. Not all are overdue: someone who
+ * could not get the tool has nothing to bring back.
+ */
 export const listDue = internalQuery({
   args: { today: v.string() },
   handler: async (ctx, { today }) => {
-    const overdue = ctx.db
+    const pastEndDate = ctx.db
       .query("loans")
       .withIndex("by_status_and_end_date", (q) =>
         q.eq("status", "approved").lt("endDate", today),
       );
 
     const due = [];
-    for await (const loan of overdue) {
+    for await (const loan of pastEndDate) {
       if (await wasRemindedToday(ctx, loan._id, today)) continue;
+      if (!isOverdue(await withPickup(ctx, loan), today)) continue;
       const borrower = await ctx.db.get("users", loan.borrowerId);
       const tool = await ctx.db.get("tools", loan.toolId);
       if (!borrower || !tool) continue;
@@ -77,7 +83,7 @@ export const claim = internalMutation({
     const loanId = ctx.db.normalizeId("loans", args.loanId);
     const loan = loanId && (await ctx.db.get("loans", loanId));
     if (!loan) return { claimed: false, reason: "unknown" };
-    if (!isOverdue(loan, today)) {
+    if (!isOverdue(await withPickup(ctx, loan), today)) {
       return { claimed: false, reason: "not_overdue" };
     }
 

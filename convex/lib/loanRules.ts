@@ -24,7 +24,43 @@ export type LoanAction = "approve" | "decline" | "cancel" | "markReturned";
 export type Party = "lender" | "borrower";
 
 type DateRange = { startDate: string; endDate: string };
-type LoanState = DateRange & { status: LoanStatus };
+
+/**
+ * Whether an earlier loan was in the way of this one. It says nothing about a
+ * loan that has not started yet, because the tool can still come back in time.
+ *
+ * - `clear`: no other loan was in the way.
+ * - `blocked`: an earlier loan is still open.
+ * - `delayed`: the tool came back late, but with days left to use it.
+ * - `missed`: the tool came back after the last day.
+ */
+export type Pickup = "clear" | "blocked" | "delayed" | "missed";
+
+type LoanState = DateRange & { status: LoanStatus; pickup: Pickup };
+
+/** An approved loan, as it is stored. */
+type Booking = DateRange & {
+  /** The day an earlier loan ended that was still open when this one began. */
+  toolBackOn?: string;
+};
+
+/** The borrower never got the tool, so this loan does not reserve it. */
+export function isMissed({ endDate, toolBackOn }: Booking): boolean {
+  return toolBackOn !== undefined && toolBackOn > endDate;
+}
+
+/** Whether one of these approved loans of the same tool has to end first. */
+export function isBlocked(booking: Booking, others: Booking[]): boolean {
+  return others.some(
+    (other) => other.startDate < booking.startDate && !isMissed(other),
+  );
+}
+
+export function getPickup(booking: Booking, others: Booking[]): Pickup {
+  if (isBlocked(booking, others)) return "blocked";
+  if (isMissed(booking)) return "missed";
+  return booking.toolBackOn ? "delayed" : "clear";
+}
 
 export function canPerform(
   action: LoanAction,
@@ -33,8 +69,7 @@ export function canPerform(
   today: string,
 ): boolean {
   const isPending = loan.status === "requested";
-  const isApproved = loan.status === "approved";
-  const hasStarted = loan.startDate <= today;
+  const isUpcoming = loan.status === "approved" && loan.startDate > today;
 
   switch (action) {
     case "approve":
@@ -42,11 +77,24 @@ export function canPerform(
     case "decline":
       return party === "lender" && isPending;
     case "cancel":
-      // Once the tool may have changed hands, the way out is "returned".
-      return (isApproved && !hasStarted) || (party === "borrower" && isPending);
+      if (isPending) return party === "borrower";
+      // Once the tool may have changed hands, the way out is "returned". If an
+      // earlier loan was in the way, the lender can also say that it never did.
+      // Not the borrower, who could otherwise silence their own reminders.
+      return (
+        isUpcoming ||
+        (party === "lender" &&
+          hasStarted(loan, today) &&
+          loan.pickup !== "clear")
+      );
     case "markReturned":
-      // Lender only: a borrower could otherwise silence their own reminders.
-      return party === "lender" && isApproved && hasStarted;
+      // Lender only, for the same reason. While the tool is still out on an
+      // earlier loan, it cannot come back from this one.
+      return (
+        party === "lender" &&
+        hasStarted(loan, today) &&
+        loan.pickup !== "blocked"
+      );
   }
 }
 
@@ -55,8 +103,26 @@ export function isOpen(loan: { status: LoanStatus }): boolean {
   return loan.status === "requested" || loan.status === "approved";
 }
 
+function hasStarted(loan: LoanState, today: string): boolean {
+  return loan.status === "approved" && loan.startDate <= today;
+}
+
+/** It should have begun, but the borrower could not get the tool. */
+export function isHeldUp(loan: LoanState, today: string): boolean {
+  return (
+    hasStarted(loan, today) &&
+    (loan.pickup === "blocked" || loan.pickup === "missed")
+  );
+}
+
+/** The borrower has the tool, as far as the app knows. */
+export function isWithBorrower(loan: LoanState, today: string): boolean {
+  return hasStarted(loan, today) && !isHeldUp(loan, today);
+}
+
+/** Nobody is late with a tool that they could not get. */
 export function isOverdue(loan: LoanState, today: string): boolean {
-  return loan.status === "approved" && loan.endDate < today;
+  return isWithBorrower(loan, today) && loan.endDate < today;
 }
 
 /** The last day a loan can start on. It may end after that. */
@@ -112,7 +178,7 @@ export type Availability =
   | { status: "available"; reservedFrom: string | null }
   | { status: "on_loan"; dueBack: string };
 
-/** Pass only approved loans: those are the ones that reserve a tool. */
+/** Pass only the loans that reserve the tool. */
 export function getAvailability(
   approvedLoans: DateRange[],
   today: string,

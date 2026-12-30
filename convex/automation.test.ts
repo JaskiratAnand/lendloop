@@ -11,6 +11,7 @@ import {
   getNotifications,
   inDays,
   insertLoan,
+  listTools,
   mockN8n,
   NOW,
   requestLoan,
@@ -534,6 +535,148 @@ describe("overdue reminders", () => {
       recipient: "borrower",
       at: Date.now(),
     });
+  });
+});
+
+describe("when the borrower before is late", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  let carol: SignedInUser;
+  /** Ben has the drill today, and Carol booked it from tomorrow. */
+  let bens: Id<"loans">;
+  let carols: Id<"loans">;
+
+  const goToDay = (day: number) => vi.setSystemTime(NOW + day * DAY);
+  const listDue = async () => {
+    const response = await callFromN8n(t, "GET", "/automation/overdue-loans");
+    const { loans } = (await response.json()) as {
+      loans: { loanId: string }[];
+    };
+    return loans.map((loan) => loan.loanId);
+  };
+  const claimReminder = async (loanId: string) =>
+    (
+      await callFromN8n(t, "POST", "/automation/reminders/claim", {
+        loanId,
+        runId: "run-1",
+      })
+    ).json();
+  const carolsLoan = async () =>
+    (await carol.query(api.loans.listMine, {})).find(
+      (loan) => loan._id === carols,
+    )!;
+
+  async function book(lastDay: number) {
+    carols = await requestLoan(carol, toolId, inDays(1), inDays(lastDay));
+    await lender.mutation(api.loans.approve, { loanId: carols });
+  }
+
+  beforeEach(async () => {
+    mockN8n(accepted);
+    carol = await signIn(t, "Carol");
+    bens = await requestLoan(borrower, toolId);
+    await lender.mutation(api.loans.approve, { loanId: bens });
+  });
+
+  test("only that borrower is reminded, and the lender can cancel the next loan", async () => {
+    await book(1);
+    goToDay(2);
+    expect(await carolsLoan()).toMatchObject({ pickup: "blocked" });
+    expect(await listDue()).toEqual([bens]);
+    expect(await claimReminder(carols)).toEqual({
+      claimed: false,
+      reason: "not_overdue",
+    });
+
+    // Neither borrower can get out of it, and nothing came back from Carol.
+    const { cancel, markReturned } = api.loans;
+    await expectError(borrower.mutation(cancel, { loanId: bens }), "CONFLICT");
+    await expectError(
+      borrower.mutation(cancel, { loanId: carols }),
+      "NOT_FOUND",
+    );
+    await expectError(carol.mutation(cancel, { loanId: carols }), "CONFLICT");
+    await expectError(
+      lender.mutation(markReturned, { loanId: carols }),
+      "CONFLICT",
+    );
+    await expectError(lender.mutation(cancel, { loanId: bens }), "CONFLICT");
+
+    expect((await carolsLoan()).otherParty.email).toBe("lena@example.com");
+    await lender.mutation(cancel, { loanId: carols });
+    expect(await carolsLoan()).toMatchObject({
+      status: "cancelled",
+      otherParty: { email: null },
+    });
+    const news = (await getNotifications(t)).at(-1)!;
+    expect(news).toMatchObject({ kind: "request_cancelled", loanId: carols });
+    const recipient = await t.run((ctx) =>
+      ctx.db.get("users", news.recipientId),
+    );
+    expect(recipient!.name).toBe("Carol Example");
+    expect(await listDue()).toEqual([bens]);
+  });
+
+  test("a missed loan is still known as one after the tool is back", async () => {
+    await book(1);
+    goToDay(2);
+    await lender.mutation(api.loans.markReturned, { loanId: bens });
+    expect(await carolsLoan()).toMatchObject({ pickup: "missed" });
+    expect(await listDue()).toEqual([]);
+
+    // The drill is home, so others can have it.
+    const [tool] = await listTools(borrower);
+    expect(tool.availability.status).toBe("available");
+    await requestLoan(borrower, toolId, inDays(2));
+
+    await expectError(
+      carol.mutation(api.loans.cancel, { loanId: carols }),
+      "CONFLICT",
+    );
+    await lender.mutation(api.loans.cancel, { loanId: carols });
+    expect(await carolsLoan()).toMatchObject({ status: "cancelled" });
+  });
+
+  test("a late pickup is still possible, and then has to come back", async () => {
+    await book(3);
+    goToDay(2);
+    await lender.mutation(api.loans.markReturned, { loanId: bens });
+    expect(await carolsLoan()).toMatchObject({ pickup: "delayed" });
+    goToDay(4);
+    expect(await listDue()).toEqual([carols]);
+    await lender.mutation(api.loans.markReturned, { loanId: carols });
+  });
+
+  test("everyone in line is held up, and freed one after the other", async () => {
+    await book(1);
+    const next = await requestLoan(borrower, toolId, inDays(2), inDays(5));
+    await lender.mutation(api.loans.approve, { loanId: next });
+    const pickup = async () =>
+      (await borrower.query(api.loans.listMine, {})).find(
+        (loan) => loan._id === next,
+      )!.pickup;
+
+    goToDay(3);
+    expect(await pickup()).toBe("blocked");
+    await lender.mutation(api.loans.markReturned, { loanId: bens });
+    // Carol never got it, so her open loan is not in the way.
+    expect(await carolsLoan()).toMatchObject({ pickup: "missed" });
+    expect(await pickup()).toBe("delayed");
+    goToDay(6);
+    expect(await listDue()).toEqual([next]);
+  });
+
+  test("nothing changes for the next one if the tool is back in time", async () => {
+    await book(1);
+    await lender.mutation(api.loans.markReturned, { loanId: bens });
+    goToDay(1);
+    expect(await carolsLoan()).toMatchObject({ pickup: "clear" });
+    await expectError(
+      lender.mutation(api.loans.cancel, { loanId: carols }),
+      "CONFLICT",
+    );
+    goToDay(2);
+    expect(await listDue()).toEqual([carols]);
+    await lender.mutation(api.loans.markReturned, { loanId: carols });
   });
 });
 

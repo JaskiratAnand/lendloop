@@ -34,6 +34,7 @@ export function sampleLoan(overrides: Partial<Loan> = {}): Loan {
     startDate: "2026-06-20",
     endDate: "2026-06-22",
     status: "requested",
+    pickup: "clear",
     activity: [],
     otherParty: { name: "Mia L.", isTrustedLender: false, email: null },
     ...overrides,

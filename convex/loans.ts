@@ -4,7 +4,7 @@ import { v } from "convex/values";
 import { components } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { getBookings } from "./lib/bookings";
+import { getReservations, noteToolIsBack, withPickup } from "./lib/bookings";
 import { getToday } from "./lib/dates";
 import { adminQuery, appError, userMutation, userQuery } from "./lib/functions";
 import {
@@ -38,6 +38,7 @@ export async function setLoanStatus(
   actor: Party = "lender",
 ) {
   await ctx.db.patch("loans", loan._id, { status });
+  if (loan.status === "approved") await noteToolIsBack(ctx, loan, getToday());
   // What has not gone out yet describes the old status, so it never should.
   await supersedeOutdated(ctx, loan._id);
 
@@ -65,6 +66,7 @@ async function getLoanForAction(
   action: LoanAction,
 ): Promise<{ loan: Loan; party: Party }> {
   const loan = await ctx.db.get("loans", loanId);
+  const today = getToday();
   const party: Party | null =
     loan?.lenderId === user._id
       ? "lender"
@@ -73,7 +75,7 @@ async function getLoanForAction(
         : null;
   // Same answer for "missing" and "not yours", so IDs cannot be probed.
   if (!loan || !party) throw appError("NOT_FOUND", "Request not found.");
-  if (!canPerform(action, party, loan, getToday())) {
+  if (!canPerform(action, party, await withPickup(ctx, loan), today)) {
     throw appError(
       "CONFLICT",
       "That is not possible for this request anymore.",
@@ -98,7 +100,7 @@ async function requireFree(
   dates: { startDate: string; endDate: string },
   today: string,
 ) {
-  const reservations = await getBookings(ctx, toolId);
+  const reservations = await getReservations(ctx, toolId);
   if (reservations.some((loan) => blocksDates(loan, dates, today))) {
     throw appError("CONFLICT", "The tool is already booked on those dates.");
   }
@@ -243,6 +245,7 @@ async function describeLoan(ctx: QueryCtx, loan: Loan) {
     startDate: loan.startDate,
     endDate: loan.endDate,
     status: loan.status,
+    pickup: (await withPickup(ctx, loan)).pickup,
     activity: await getActivity(ctx, loan),
   };
 }

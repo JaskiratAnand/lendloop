@@ -1,9 +1,20 @@
 import { daysBetween } from "@convex/lib/dates";
-import { isOverdue, type LoanStatus } from "@convex/lib/loanRules";
+import {
+  isHeldUp,
+  isOverdue,
+  isWithBorrower,
+  type LoanStatus,
+  type Pickup,
+} from "@convex/lib/loanRules";
 import { formatDays } from "@/lib/format";
 import { Badge, type Tone } from "./ui/badge";
 
-type Loan = { startDate: string; endDate: string; status: LoanStatus };
+type Loan = {
+  startDate: string;
+  endDate: string;
+  status: LoanStatus;
+  pickup: Pickup;
+};
 
 const STATUS: Record<LoanStatus, { label: string; tone: Tone }> = {
   requested: { label: "Waiting for answer", tone: "attention" },
@@ -18,7 +29,10 @@ function describe(loan: Loan, today: string): { label: string; tone: Tone } {
     const late = formatDays(daysBetween(loan.endDate, today));
     return { label: `Overdue by ${late}`, tone: "danger" };
   }
-  if (loan.status === "approved" && loan.startDate <= today) {
+  if (isHeldUp(loan, today)) {
+    return { label: "Not handed over", tone: "neutral" };
+  }
+  if (isWithBorrower(loan, today)) {
     return { label: "On loan", tone: "ok" };
   }
   if (loan.status === "requested" && loan.endDate < today) {

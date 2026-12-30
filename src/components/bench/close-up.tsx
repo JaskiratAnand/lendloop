@@ -5,6 +5,7 @@ import {
   type Availability,
   isOpen,
   isOverdue,
+  isWithBorrower,
   type Party,
 } from "@convex/lib/loanRules";
 import { ArrowLeft } from "lucide-react";
@@ -88,8 +89,7 @@ function Details({
 }) {
   const [hasJustAsked, setHasJustAsked] = useState(false);
   const isWithMe =
-    !tool.isMine &&
-    loans.some((loan) => loan.status === "approved" && loan.startDate <= today);
+    !tool.isMine && loans.some((loan) => isWithBorrower(loan, today));
   const isHere = tool.availability.status === "available" || isWithMe;
   // One open request per tool is the limit, and a late tool goes back first.
   const canAsk = !loans.some(

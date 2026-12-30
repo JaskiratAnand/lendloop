@@ -16,14 +16,15 @@ export const categoryValidator = literals(...keysOf<Category>(CATEGORIES));
 export const conditionValidator = literals(...keysOf<Condition>(CONDITIONS));
 export const roleValidator = literals("admin", "user");
 
-export const notificationKindValidator = literals(
+export const NOTIFICATION_KINDS = [
   "request_created",
   "request_approved",
   "request_declined",
   "request_cancelled",
   "loan_returned",
   "overdue_reminder",
-);
+] as const;
+export const notificationKindValidator = literals(...NOTIFICATION_KINDS);
 
 export default defineSchema({
   users: defineTable({
@@ -82,7 +83,7 @@ export default defineSchema({
   })
     .index("by_loan", ["loanId"])
     .index("by_dedupe_key", ["dedupeKey"])
-    .index("by_status", ["status"]),
+    .index("by_status_and_kind", ["status", "kind"]),
 
   // Written by the n8n error workflow.
   workflowErrors: defineTable({

@@ -1,7 +1,9 @@
 import { v } from "convex/values";
-import { internalMutation } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
+import { internalMutation, type QueryCtx } from "./_generated/server";
 import { adminQuery } from "./lib/functions";
 import { sanitizeError, singleLine } from "./lib/text";
+import { NOTIFICATION_KINDS } from "./schema";
 
 export const OVERDUE_REMINDERS = "overdue-reminders";
 
@@ -48,6 +50,40 @@ export const recordWorkflowError = internalMutation({
   },
 });
 
+/**
+ * A loan gets a new reminder every day. An old one that failed is settled once
+ * the loan has newer news: the next reminder, or the return of the tool.
+ */
+async function isSettled(ctx: QueryCtx, notification: Doc<"notifications">) {
+  if (notification.kind !== "overdue_reminder") return false;
+  const latest = await ctx.db
+    .query("notifications")
+    .withIndex("by_loan", (q) => q.eq("loanId", notification.loanId))
+    .order("desc")
+    .first();
+  return latest?._id !== notification._id;
+}
+
+/** Reads each kind on its own, so that many of one cannot hide the others. */
+async function listUndelivered(ctx: QueryCtx) {
+  const failed = await Promise.all(
+    NOTIFICATION_KINDS.map((kind) =>
+      ctx.db
+        .query("notifications")
+        .withIndex("by_status_and_kind", (q) =>
+          q.eq("status", "failed").eq("kind", kind),
+        )
+        .order("desc")
+        .take(20),
+    ),
+  );
+  const undelivered = [];
+  for (const notification of failed.flat()) {
+    if (!(await isSettled(ctx, notification))) undelivered.push(notification);
+  }
+  return undelivered.sort((a, b) => b._creationTime - a._creationTime);
+}
+
 /** Everything an admin needs to answer "is the automation healthy?". */
 export const getHealth = adminQuery({
   args: {},
@@ -57,11 +93,7 @@ export const getHealth = adminQuery({
         .query("heartbeats")
         .withIndex("by_workflow", (q) => q.eq("workflow", OVERDUE_REMINDERS))
         .unique(),
-      ctx.db
-        .query("notifications")
-        .withIndex("by_status", (q) => q.eq("status", "failed"))
-        .order("desc")
-        .take(20),
+      listUndelivered(ctx),
       ctx.db.query("workflowErrors").order("desc").take(20),
     ]);
 

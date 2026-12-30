@@ -264,6 +264,58 @@ describe("overdue reminders", () => {
     expect(await claim("run-2")).toMatchObject({ claimed: true });
   });
 
+  describe("that fail", () => {
+    let admin: SignedInUser;
+    const nextDay = () => vi.advanceTimersByTime(24 * 60 * 60 * 1000);
+    const undelivered = async (kind = "overdue_reminder") =>
+      (
+        await admin.query(api.automation.getHealth, {})
+      ).failedNotifications.filter((email) => email.kind === kind);
+    const remind = async (status: "sent" | "failed") => {
+      const { notificationId } = await claim("run");
+      await report(notificationId, "run", status);
+    };
+
+    beforeEach(async () => {
+      admin = await signIn(t, "Ada");
+      await t.mutation(internal.users.setRole, {
+        email: "ada@example.com",
+        role: "admin",
+      });
+      await remind("failed");
+    });
+
+    test("stay visible until the next one goes out", async () => {
+      nextDay();
+      expect(await undelivered()).toHaveLength(1);
+      await remind("failed");
+      expect(await undelivered()).toHaveLength(1);
+      nextDay();
+      await remind("sent");
+      expect(await undelivered()).toEqual([]);
+    });
+
+    test("no longer matter once the tool is back", async () => {
+      await lender.mutation(api.loans.markReturned, { loanId });
+      expect(await undelivered()).toEqual([]);
+    });
+
+    test("cannot hide a request email that needs sending again", async () => {
+      await t.run(async (ctx) => {
+        const [request] = await ctx.db.query("notifications").collect();
+        await ctx.db.patch("notifications", request._id, { status: "failed" });
+      });
+      for (let day = 0; day < 25; day++) {
+        nextDay();
+        await remind("failed");
+      }
+      expect(await undelivered()).toHaveLength(1);
+      expect(await undelivered("request_created")).toMatchObject([
+        { canRetry: true },
+      ]);
+    });
+  });
+
   test("are not sent once the tool is back", async () => {
     await lender.mutation(api.loans.markReturned, { loanId });
     expect(await listDue()).toEqual([]);

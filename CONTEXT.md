@@ -80,7 +80,7 @@ A failed reminder leaves the admin page once the next one goes out or the tool i
 
 ## Security
 
-**Access control lives in Convex.** Every client-callable function is built with one of four wrappers that load the user and check the role before the handler runs. The only exception is the public tool list. Ownership is then checked per document, from the verified token and never from an argument. Hiding a button is only a convenience. The public list takes no input, so a visitor cannot ask it about other dates and find out when a tool is booked.
+**Access control lives in Convex.** Every client-callable function is built with one of four wrappers that load the user and check the role before the handler runs. There are two exceptions: the public tool list, and the function that creates the profile after sign-in. Ownership is then checked per document, from the verified token and never from an argument. Hiding a button is only a convenience. The public list takes no input, so a visitor cannot ask it about other dates and find out when a tool is booked.
 
 **Nobody can become an admin through the app.** New users are always `user`. Roles change only through an internal function that needs deployment access. Admins also cannot act on other people's loans, because the brief does not give them that.
 
@@ -93,7 +93,7 @@ A failed reminder leaves the admin page once the next one goes out or the tool i
 
 **Secrets stay out of the repository.** The exported workflows only reference credentials by ID. The export script refuses to write a file that contains a secret. The n8n server never sees the signing secrets as environment variables: a one-shot container stores them as encrypted credentials and exits.
 
-**Abuse is limited.** Each borrow request emails someone, so requests are rate limited per person, including request-and-cancel loops. Profiles need a verified email address, so nobody can point reminders at someone else's inbox. A token that does not say whether the address is verified is refused too.
+**Abuse is limited.** Each borrow request emails someone, so requests are rate limited per person, including request-and-cancel loops. Every call from a signed-in person needs a verified email address, so nobody can point reminders at someone else's inbox, and a session that loses its verification loses access. A token that does not say whether the address is verified is refused too.
 
 ## Interface
 

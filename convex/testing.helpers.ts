@@ -2,7 +2,7 @@
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test";
 import { convexTest } from "convex-test";
 import { expect, vi } from "vitest";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { addDays, toIsoDate } from "./lib/dates";
 import { sign } from "./lib/signature";
@@ -54,6 +54,15 @@ export async function requestLoan(
     startDate,
     endDate,
   });
+}
+
+export async function signInAsAdmin(t: Backend) {
+  const admin = await signIn(t, "Ada");
+  await t.mutation(internal.users.setRole, {
+    email: "ada@example.com",
+    role: "admin",
+  });
+  return admin;
 }
 
 export function expectError(promise: Promise<unknown>, code: string) {

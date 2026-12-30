@@ -1,7 +1,8 @@
 /**
  * Every client-callable function is built from one of these, so authentication
  * and role checks happen before the handler runs and cannot be forgotten.
- * The single exception is `tools.listPublic`, which uses a plain `query`.
+ * There are two exceptions: `tools.listPublic` is open to everyone, and
+ * `users.syncProfile` runs before there is a profile to load.
  */
 import {
   customCtx,
@@ -30,10 +31,27 @@ export function appError(code: ErrorCode, message: string) {
   return new ConvexError({ code, message });
 }
 
+/**
+ * Checked on every call and not only at sign-in, because an address can lose
+ * its verification later. `users.syncProfile` uses this directly, since it
+ * creates the profile that the wrappers below ask for.
+ */
 export async function requireIdentity(ctx: QueryCtx | MutationCtx) {
   const identity = await ctx.auth.getUserIdentity();
   if (!identity) throw appError("UNAUTHENTICATED", "Please sign in first.");
-  return identity;
+  const { email, emailVerified } = identity;
+  // Without the claim nobody knows whether the address is verified, so a
+  // forgotten Clerk setting must not let people in.
+  if (!email || emailVerified === undefined) {
+    throw appError(
+      "INVALID",
+      "Your sign-in token has no verified email. Add the session claims from the README in Clerk.",
+    );
+  }
+  if (emailVerified !== true) {
+    throw appError("FORBIDDEN", "Verify your email address to continue.");
+  }
+  return { ...identity, email };
 }
 
 export async function findUserByToken(

@@ -13,6 +13,7 @@ import {
   NOW,
   requestLoan,
   signIn,
+  signInAsAdmin,
   today,
   type Backend,
   type SignedInUser,
@@ -277,11 +278,7 @@ describe("overdue reminders", () => {
     };
 
     beforeEach(async () => {
-      admin = await signIn(t, "Ada");
-      await t.mutation(internal.users.setRole, {
-        email: "ada@example.com",
-        role: "admin",
-      });
+      admin = await signInAsAdmin(t);
       await remind("failed");
     });
 
@@ -350,11 +347,7 @@ test("workflow errors are stored once and shown to admins", async () => {
     await callFromN8n(t, "POST", "/automation/workflow-errors", error);
   }
 
-  const admin = await signIn(t, "Ada");
-  await t.mutation(internal.users.setRole, {
-    email: "ada@example.com",
-    role: "admin",
-  });
+  const admin = await signInAsAdmin(t);
   const health = await admin.query(api.automation.getHealth, {});
   expect(health.workflowErrors).toMatchObject([
     { executionId: "42", message: "Mailbox [email] unavailable" },

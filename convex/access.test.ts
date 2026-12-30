@@ -1,6 +1,6 @@
 import type { FunctionReturnType } from "convex/server";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { api, internal } from "./_generated/api";
+import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import {
   createBackend,
@@ -11,6 +11,7 @@ import {
   NOW,
   requestLoan,
   signIn,
+  signInAsAdmin,
   today,
   type Backend,
   type SignedInUser,
@@ -260,11 +261,7 @@ describe("roles", () => {
   });
 
   test("admins can remove any listing, view all loans and mark trusted lenders", async () => {
-    const admin = await signIn(t, "Ada");
-    await t.mutation(internal.users.setRole, {
-      email: "ada@example.com",
-      role: "admin",
-    });
+    const admin = await signInAsAdmin(t);
     await requestLoan(borrower, toolId);
     const loans = await admin.query(api.loans.listAll, firstPage);
     expect(loans.page).toHaveLength(1);
@@ -283,11 +280,7 @@ describe("roles", () => {
   });
 
   test("admins get to the oldest loan, however many came after it", async () => {
-    const admin = await signIn(t, "Ada");
-    await t.mutation(internal.users.setRole, {
-      email: "ada@example.com",
-      role: "admin",
-    });
+    const admin = await signInAsAdmin(t);
     const oldest = await requestLoan(borrower, toolId);
     await t.run(async (ctx) => {
       const { _id, _creationTime, ...loan } = (await ctx.db.get(
@@ -314,11 +307,7 @@ describe("roles", () => {
   });
 
   test("being an admin does not allow acting on other people's loans", async () => {
-    const admin = await signIn(t, "Ada");
-    await t.mutation(internal.users.setRole, {
-      email: "ada@example.com",
-      role: "admin",
-    });
+    const admin = await signInAsAdmin(t);
     const loanId = await requestLoan(borrower, toolId);
     await expectError(
       admin.mutation(api.loans.approve, { loanId }),
@@ -327,16 +316,46 @@ describe("roles", () => {
   });
 });
 
-test.each([
-  ["is not verified", { emailVerified: false }, "FORBIDDEN"],
-  ["may not be verified, because the token does not say", {}, "INVALID"],
-])("nobody gets a profile if their email %s", async (_, claims, code) => {
-  const mallory = t.withIdentity({
-    tokenIdentifier: "clerk|mallory",
-    name: "Mallory",
-    email: "victim@example.com",
-    ...claims,
+describe("a session whose email", () => {
+  const CASES = [
+    ["is missing", { email: undefined }, "INVALID"],
+    ["may not be verified", { emailVerified: undefined }, "INVALID"],
+    ["is not verified", { emailVerified: false }, "FORBIDDEN"],
+  ] as const;
+
+  const signInWith = (name: string, claims: object) =>
+    t.withIdentity({
+      tokenIdentifier: `clerk|${name}`,
+      name,
+      email: "victim@example.com",
+      emailVerified: true,
+      ...claims,
+    });
+
+  test.each(CASES)("%s gets no profile", async (_, claims, code) => {
+    const mallory = signInWith("Mallory", claims);
+    await expectError(mallory.mutation(api.users.syncProfile, {}), code);
+    await expectError(mallory.query(api.users.me, {}), code);
   });
-  await expectError(mallory.mutation(api.users.syncProfile, {}), code);
-  await expectError(mallory.query(api.users.me, {}), "PROFILE_MISSING");
+
+  test.each(CASES)("%s cannot use an old profile", async (_, claims, code) => {
+    await signInAsAdmin(t);
+    const member = signInWith("Lena", claims);
+    await expectError(member.query(api.tools.list, { today }), code);
+    await expectError(member.query(api.loans.listIncoming, {}), code);
+    await expectError(member.mutation(api.tools.create, DRILL), code);
+
+    const admin = signInWith("Ada", claims);
+    await expectError(admin.query(api.users.listMembers, {}), code);
+    await expectError(
+      admin.mutation(api.tools.removeAsAdmin, { toolId }),
+      code,
+    );
+
+    // Verified again, everything is as it was. Visitors never noticed.
+    expect(await signInWith("Ada", {}).query(api.users.me, {})).toEqual({
+      role: "admin",
+    });
+    expect(await t.query(api.tools.listPublic, {})).toHaveLength(1);
+  });
 });

@@ -144,4 +144,5 @@ Error messages from mail servers often quote addresses, so addresses are removed
 - **The n8n editor** is at http://localhost:5678. It asks you to create a local owner account the first time.
 - **An overdue loan comes from the demo data,** because the app refuses to book dates in the past.
 - **On Linux,** n8n reaches Convex through `host.docker.internal`. If a firewall blocks traffic from Docker to the host, allow port 3211.
+- **Use pnpm only.** `devEngines` in `package.json` sets the exact version, also for CI. pnpm 11 and newer switch to it by themselves, and npm refuses to run.
 - **`@types/node` stays on 24,** so the types do not offer Node features that supported versions lack.

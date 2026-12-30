@@ -10,7 +10,7 @@ Built with Next.js, Clerk, Convex, n8n, ui-sdk and TypeScript.
 
 ## Local setup
 
-You need Node.js 24 (24.15 or newer) or 26, pnpm, Docker and a free [Clerk](https://dashboard.clerk.com) account. Convex runs on your machine and needs no account.
+You need Node.js 24 (24.15 or newer) or 26, [pnpm](https://pnpm.io/installation) 11 or newer, Docker and a free [Clerk](https://dashboard.clerk.com) account. Convex runs on your machine and needs no account.
 
 **1. Prepare Clerk.** Create an application and activate the [Convex integration](https://dashboard.clerk.com/apps/setup/convex). Then open **Sessions** and add these claims to the session token:
 
